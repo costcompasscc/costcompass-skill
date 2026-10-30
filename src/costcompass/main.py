@@ -25,6 +25,10 @@ BREAKDOWN = "breakdown"
 # status. `root` below reproduces the same behaviour with exit 0.
 app = typer.Typer(
     help="CostCompass — month-to-date spend from your terminal.",
+    epilog=(
+        "Exit codes: 0 success; 1 any failure; 2 usage error; "
+        "3 refresh paused for billing (stderr names the billing settings page)."
+    ),
     add_completion=False,
 )
 auth_app = typer.Typer(help="Manage the stored API key and server URL.")
@@ -91,12 +95,22 @@ def plan_action(service: str | None, action: str | None, vault: bool) -> Action:
     return Action("service", service)
 
 
-def _fail(message: str) -> None:
+#: Exit code for a refresh the App Server refused for billing (HTTP 402).
+#: 1 is every other failure and 2 is a usage error; 3 is the lowest free code.
+EXIT_BILLING_PAUSED = 3
+
+
+def _fail(message: str, code: int = 1) -> None:
     # Single error-output sink: exception messages can embed server- or
     # provider-sourced text, so strip terminal control sequences before they
     # reach the user's terminal.
     typer.echo(render.safe_text(message), err=True)
-    raise typer.Exit(1)
+    raise typer.Exit(code)
+
+
+def _fail_with(exc: Exception) -> None:
+    """``_fail`` for a caught exception, with the exit code it maps to."""
+    _fail(str(exc), EXIT_BILLING_PAUSED if isinstance(exc, api.BillingPaused) else 1)
 
 
 def _stdin_isatty() -> bool:
@@ -302,7 +316,7 @@ def mtd(
     try:
         key = cfg.require_key()
     except config.ConfigError as exc:
-        _fail(str(exc))
+        _fail_with(exc)
 
     if act.kind == "refresh":
         password = _read_vault_password()
@@ -323,7 +337,7 @@ def mtd(
             if as_json:
                 typer.echo(_json_text(_refresh_payload(result)))
         except (api.ApiError, services.ResolveError, orchestrator.RefreshError) as exc:
-            _fail(str(exc))
+            _fail_with(exc)
         return
 
     try:
@@ -422,7 +436,7 @@ def mtd(
             # reason.
             _emit(as_json, _card_payload(sub), text)
     except (api.ApiError, services.ResolveError) as exc:
-        _fail(str(exc))
+        _fail_with(exc)
 
 
 def _verify_key(api_url: str, key: str) -> dict:
@@ -434,7 +448,7 @@ def _verify_key(api_url: str, key: str) -> dict:
         with api.Client(api_url, key) as client:
             return client.me()
     except api.ApiError as exc:
-        _fail(str(exc))
+        _fail_with(exc)
         raise  # unreachable; _fail raises. Keeps the return type honest.
 
 
@@ -454,7 +468,7 @@ def _store_secret(item: secrets.SecretItem, value: str) -> None:
     try:
         store.write(item, value)
     except secrets.SecretsUnavailable as exc:
-        _fail(str(exc))
+        _fail_with(exc)
 
 
 @auth_app.command("login")
@@ -485,7 +499,7 @@ def auth_vault() -> None:
     try:
         key = cfg.require_key()
     except config.ConfigError as exc:
-        _fail(str(exc))
+        _fail_with(exc)
     password = _prompt_secret("Vault password")
     # Prove it actually decrypts the vault before storing it. This is the check
     # whose absence let a mistyped secret be persisted and reported as success.
@@ -493,7 +507,7 @@ def auth_vault() -> None:
         with api.Client(cfg.api_url, key) as client:
             vault_mod.fetch_and_decrypt(client, password)
     except (api.ApiError, vault_mod.VaultError) as exc:
-        _fail(str(exc))
+        _fail_with(exc)
     _store_secret(secrets.SecretItem.VAULT_PASSWORD, password)
     typer.echo("Stored the vault password in your OS credential store.")
 
@@ -553,7 +567,7 @@ def auth_status(
         try:
             typer.echo(_json_text(report))
         except api.ApiError as exc:
-            _fail(str(exc))
+            _fail_with(exc)
         raise typer.Exit(0 if report["ready"]["spend"] else 1)
 
     typer.echo(f"Server: {report['server']}")

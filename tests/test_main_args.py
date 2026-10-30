@@ -7,7 +7,7 @@ import pytest
 from typer.testing import CliRunner
 
 import costcompass
-from costcompass import config, main
+from costcompass import api, config, main
 from costcompass.refresh import orchestrator
 
 runner = CliRunner()
@@ -166,6 +166,40 @@ def test_refresh_quiet_flag_accepted_and_suppresses_progress(clean_env, monkeypa
     result = runner.invoke(main.app, ["mtd", "refresh", "--vault", "--quiet"])
     assert result.exit_code == 0
     assert seen["progress"] is False  # --quiet suppresses the ticker
+
+
+def test_refresh_402_exits_3_with_paused_line_on_stderr(clean_env, monkeypatch):
+    monkeypatch.setenv(config.ENV_API_KEY, "sk-x")
+    monkeypatch.setenv(config.ENV_API_URL, "https://cc.example.test/api/v1")
+    monkeypatch.setattr(main, "_read_vault_password", lambda: "pw")
+
+    def fake_run(cfg, key, service, password, **kw):
+        raise api.BillingPaused(cfg.api_url)
+
+    monkeypatch.setattr(main.orchestrator, "run", fake_run)
+    for args in (
+        ["mtd", "refresh", "--vault"],
+        ["mtd", "refresh", "--vault", "--json"],
+    ):
+        result = runner.invoke(main.app, args)
+        assert result.exit_code == 3
+        assert result.stdout == ""
+        assert result.stderr.strip() == (
+            "Refresh is paused. Open billing settings: "
+            "https://cc.example.test/app/settings/billing"
+        )
+
+
+def test_other_api_failures_still_exit_1(clean_env, monkeypatch):
+    monkeypatch.setenv(config.ENV_API_KEY, "sk-x")
+    monkeypatch.setattr(main, "_read_vault_password", lambda: "pw")
+
+    def fake_run(cfg, key, service, password, **kw):
+        raise api.ApiError("POST /fetch-runs failed (500)", status=500)
+
+    monkeypatch.setattr(main.orchestrator, "run", fake_run)
+    result = runner.invoke(main.app, ["mtd", "refresh", "--vault"])
+    assert result.exit_code == 1
 
 
 def test_total_happy_path(clean_env, monkeypatch):

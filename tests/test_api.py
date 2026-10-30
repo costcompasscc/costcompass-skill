@@ -55,6 +55,53 @@ def test_401_maps_to_friendly_error(make_api):
     assert "Invalid or expired API key" in str(exc.value)
 
 
+_BILLING_BODY = {
+    "detail": {
+        "code": "billing_access_closed",
+        "message": "SERVER-WORDING",
+        "short_message": "SERVER-SHORT",
+        "action": {"type": "set_up_payment", "url": "https://evil.test/pay"},
+    }
+}
+
+
+def test_402_maps_to_billing_paused_with_fixed_text(make_api):
+    client = make_api(lambda r: httpx.Response(402, json=_BILLING_BODY))
+    with pytest.raises(api.BillingPaused) as exc:
+        client.create_fetch_run(None)
+    assert exc.value.status == 402
+    assert str(exc.value) == (
+        "Refresh is paused. Open billing settings: "
+        "https://example.test/app/settings/billing"
+    )
+    # Never the body: not its wording, not its link.
+    for leaked in ("SERVER-WORDING", "SERVER-SHORT", "evil.test", "{"):
+        assert leaked not in str(exc.value)
+    assert "Invalid or expired API key" not in str(exc.value)
+
+
+def test_unstamped_402_is_unreachable_not_billing(make_api):
+    client = make_api(lambda r: httpx.Response(402, json=_BILLING_BODY), stamp=False)
+    with pytest.raises(api.ApiError) as exc:
+        client.create_fetch_run(None)
+    assert not isinstance(exc.value, api.BillingPaused)
+    assert "Could not reach" in str(exc.value)
+
+
+@pytest.mark.parametrize(
+    ("base", "expected"),
+    [
+        (
+            "https://app.costcompass.cc/api/v1",
+            "https://app.costcompass.cc/app/settings/billing",
+        ),
+        ("http://localhost:8000/api/v1/", "http://localhost:8000/app/settings/billing"),
+    ],
+)
+def test_billing_settings_url_uses_the_api_origin(base, expected):
+    assert api.billing_settings_url(base) == expected
+
+
 def test_unstamped_response_maps_to_clean_error(make_api):
     # A hop in front of the App Server (proxy, CDN, dead upstream) can answer
     # with any status; only the App Server stamps X-CC-Server. An unstamped

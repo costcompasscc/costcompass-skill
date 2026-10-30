@@ -1,3 +1,6 @@
+# LOCKSTEP: one of three relay implementations (browser is the reference) —
+# semantic changes to HTTP error mapping here must land in
+# frontend/src/lib/api.ts and client/macos/.../API/APIClient.swift.
 """HTTP client for the CostCompass App Server (`/api/v1`).
 
 The underlying ``httpx.Client`` is injectable so tests can supply an
@@ -9,6 +12,7 @@ from __future__ import annotations
 import math
 import time
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -36,6 +40,32 @@ class ApiError(Exception):
     def __init__(self, message: str, *, status: int | None = None) -> None:
         super().__init__(message)
         self.status = status
+
+
+#: The web app's billing settings page, relative to the app origin. The SPA is
+#: mounted at ``/app`` (its router basename), so the path carries it.
+BILLING_SETTINGS_PATH = "/app/settings/billing"
+
+
+def billing_settings_url(base_url: str) -> str:
+    """The billing settings page on the same origin as the API base URL."""
+    parts = urlsplit(base_url)
+    return f"{parts.scheme}://{parts.netloc}{BILLING_SETTINGS_PATH}"
+
+
+class BillingPaused(ApiError):
+    """The App Server refused a paid operation (402 ``billing_access_closed``).
+
+    Fixed text, never the body: the reason (trial ended, payment failed)
+    comes from ``GET /billing/status``, not from an error body this client
+    never reads.
+    """
+
+    def __init__(self, base_url: str) -> None:
+        self.url = billing_settings_url(base_url)
+        super().__init__(
+            f"Refresh is paused. Open billing settings: {self.url}", status=402
+        )
 
 
 def required_totals(payload: dict[str, Any], field: str) -> dict[str, float]:
@@ -171,6 +201,8 @@ class Client:
             return None
         if resp.status_code in (401, 403):
             raise ApiError("Invalid or expired API key.", status=resp.status_code)
+        if resp.status_code == 402:
+            raise BillingPaused(self.base_url)
         if resp.status_code >= 400:
             # Never echo the response body: these endpoints (notably the
             # vault PUT) sit next to secret material, and an upstream error

@@ -235,6 +235,15 @@ A refresh can take several seconds, so it prints a `.` per second while
 it works (only on an interactive terminal — never when piped to a file).
 Pass `--quiet` to suppress it.
 
+### Exit codes
+
+| Code | Meaning                                                                                      |
+| ---- | -------------------------------------------------------------------------------------------- |
+| 0    | Success                                                                                      |
+| 1    | Any failure (bad key, server unreachable, wrong vault password, …)                           |
+| 2    | Usage error (unknown action, a flag that doesn't apply)                                      |
+| 3    | Refresh is paused for billing. stderr names the billing settings page; set up payment there. |
+
 ---
 
 ## For maintainers
