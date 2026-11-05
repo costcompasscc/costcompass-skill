@@ -179,6 +179,19 @@ costcompass mtd breakdown --json         # { totals, cards: [ every provider + s
 costcompass mtd refresh --vault --json   # { mtd, providers: [ per-card outcomes ] }
 ```
 
+Every document also carries `notices`: the billing notices from
+`GET /billing/status`, each with a `code`, `message`, `short_message` and
+`action.url`. `[]` means there are none. `null` means the CLI could not read
+them, so a script can tell the two apart.
+
+### Billing notices
+
+A notice such as a trial about to end prints on **stderr**, so
+`costcompass mtd | pbcopy` still yields just the figure. Under `--json` it stays
+off stderr and goes in `notices` instead. The one exception is a refused refresh:
+it has no figure or document to carry the reason, so the reason goes on stderr
+with exit 3, `--json` or not.
+
 ### Refresh
 
 Refresh pulls fresh usage from your providers. It needs your **vault

@@ -100,11 +100,13 @@ def plan_action(service: str | None, action: str | None, vault: bool) -> Action:
 EXIT_BILLING_PAUSED = 3
 
 
-def _fail(message: str, code: int = 1) -> None:
+def _fail(message: str | list[str], code: int = 1) -> None:
     # Single error-output sink: exception messages can embed server- or
     # provider-sourced text, so strip terminal control sequences before they
-    # reach the user's terminal.
-    typer.echo(render.safe_text(message), err=True)
+    # reach the user's terminal. Cleaning also deletes line breaks, so text that
+    # needs several lines comes as a list.
+    for line in [message] if isinstance(message, str) else message:
+        typer.echo(render.safe_text(line), err=True)
     raise typer.Exit(code)
 
 
@@ -191,14 +193,22 @@ def _json_text(data: Any) -> str:
         ) from error
 
 
-def _emit(as_json: bool, data: Any, text: str, note: str | None = None) -> None:
+def _with_notices(data: dict[str, Any], status: Any) -> dict[str, Any]:
+    """*data* plus the billing notices a script would otherwise never see."""
+    return {**data, "notices": render.billing_notices(status)}
+
+
+def _emit(
+    as_json: bool, data: dict[str, Any], text: str, status: Any, note: str | None
+) -> None:
     """Print machine JSON or the human text, depending on ``--json``.
 
     ``note`` is an advisory line that goes to stderr, so ``costcompass mtd |
     pbcopy`` still yields just the figure. Suppressed under ``--json``: a hint
-    on either stream would contaminate output something is parsing.
+    on either stream would contaminate output something is parsing. Billing
+    notices reach a parser inside the document instead.
     """
-    typer.echo(_json_text(data) if as_json else text)
+    typer.echo(_json_text(_with_notices(data, status)) if as_json else text)
     if note and not as_json:
         typer.echo(note, err=True)
 
@@ -259,6 +269,34 @@ def _reader_preferences(client: api.Client) -> dict[str, Any]:
         return client.preferences()
     except api.ApiError:
         return {}
+
+
+def _billing_status(client: api.Client) -> Any:
+    """``GET /billing/status``, or None on any failure.
+
+    Advisory, like the preferences above: a CLI that cannot read it, including
+    against a server with no such route, must still print the figures.
+    """
+    try:
+        return client.billing_status()
+    except api.ApiError:
+        return None
+
+
+def _fresh_billing_status(cfg: config.Config, key: str) -> Any:
+    """``_billing_status`` for the refresh path, which holds no open client."""
+    with api.Client(cfg.api_url, key) as client:
+        return _billing_status(client)
+
+
+def _paused_lines(exc: api.BillingPaused, status: Any) -> list[str]:
+    """Why the server refused the run, from the status (never the 402's body).
+
+    Falls back to the fixed line when the status cannot explain the refusal: it
+    failed, or it no longer says closed.
+    """
+    lines = render.billing_lines(status) if render.refresh_paused(status) else []
+    return lines or [str(exc)]
 
 
 def _refresh_payload(result: orchestrator.RefreshResult) -> dict[str, Any]:
@@ -331,11 +369,20 @@ def mtd(
                 echo=(lambda *_: None) if as_json else typer.echo,
                 progress=progress,
             )
+            status = _fresh_billing_status(cfg, key)
             # Inside the same handler as the run itself: `_json_text` refuses a
             # document it cannot encode with an ApiError, and that belongs on
             # the same err/no-stdout path as a failed run.
             if as_json:
-                typer.echo(_json_text(_refresh_payload(result)))
+                typer.echo(_json_text(_with_notices(_refresh_payload(result), status)))
+            else:
+                note = render.billing_note(status)
+                if note:
+                    typer.echo(note, err=True)
+        except api.BillingPaused as exc:
+            _fail(
+                _paused_lines(exc, _fresh_billing_status(cfg, key)), EXIT_BILLING_PAUSED
+            )
         except (api.ApiError, services.ResolveError, orchestrator.RefreshError) as exc:
             _fail_with(exc)
         return
@@ -343,6 +390,7 @@ def mtd(
     try:
         with api.Client(cfg.api_url, key) as client:
             preferences = _reader_preferences(client)
+            status = _billing_status(client)
             locale = render.locale_of(preferences)
             primary = render.primary_currency_of(preferences)
             if act.kind == "breakdown":
@@ -351,13 +399,14 @@ def mtd(
                 # scope-level facts, so the freshness of these figures comes
                 # from the summary. Human output only — the emitted JSON stays
                 # the card list it has always been.
-                note = None if as_json else render.staleness_note(client.summary())
+                note = None if as_json else render.spend_note(client.summary(), status)
                 _emit(
                     as_json,
                     _breakdown_payload(cards, primary),
                     render.format_breakdown(
                         cards, locale=locale, primary_currency=primary
                     ),
+                    status,
                     note,
                 )
                 return
@@ -369,7 +418,8 @@ def mtd(
                     render.format_amount(
                         summary, locale=locale, primary_currency=primary
                     ),
-                    render.staleness_note(summary),
+                    status,
+                    render.spend_note(summary, status),
                 )
                 return
 
@@ -385,7 +435,8 @@ def mtd(
                         render.format_amount(
                             summary, locale=locale, primary_currency=primary
                         ),
-                        render.staleness_note(summary),
+                        status,
+                        render.spend_note(summary, status),
                     )
                 else:
                     models = _models_for(client.breakdown(), provider_id)
@@ -406,7 +457,8 @@ def mtd(
                             locale=locale,
                             primary_currency=primary,
                         ),
-                        render.staleness_note(summary),
+                        status,
+                        render.spend_note(summary, status),
                     )
                 return
 
@@ -434,7 +486,9 @@ def mtd(
             # not a fetched card, so nothing about it goes stale. The dashboard
             # withholds the notice on a selected subscription for the same
             # reason.
-            _emit(as_json, _card_payload(sub), text)
+            _emit(
+                as_json, _card_payload(sub), text, status, render.billing_note(status)
+            )
     except (api.ApiError, services.ResolveError) as exc:
         _fail_with(exc)
 

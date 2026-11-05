@@ -178,6 +178,59 @@ def staleness_note(summary: dict[str, Any]) -> str | None:
     return f"Not updated: {listed}. Run '{_REFRESH_COMMAND}' for the latest numbers."
 
 
+def billing_notices(status: Any) -> list[Any] | None:
+    """The server's notices as sent, or None when the status is unknown.
+
+    None and ``[]`` differ on purpose: ``--json`` passes this through, and a
+    script must be able to tell "no notices" from "could not ask".
+    """
+    notices = status.get("notices") if isinstance(status, dict) else None
+    return notices if isinstance(notices, list) else None
+
+
+def billing_lines(status: Any) -> list[str]:
+    """Each notice's full message and link, cleaned, one line per notice.
+
+    The wording is all the server's. The status is advisory, so a notice this
+    build cannot read is skipped rather than allowed to cost the user a figure.
+    """
+    lines = []
+    for notice in billing_notices(status) or []:
+        message = notice.get("message") if isinstance(notice, dict) else None
+        if not isinstance(message, str):
+            continue
+        action = notice.get("action")
+        url = action.get("url") if isinstance(action, dict) else None
+        line = f"{message} {url}" if isinstance(url, str) else message
+        # Whitespace first: ``safe_text`` deletes a line break, gluing two words.
+        lines.append(safe_text(" ".join(line.split())))
+    return lines
+
+
+def billing_note(status: Any) -> str | None:
+    """``billing_lines`` as one block of text, or None when there are none."""
+    return "\n".join(billing_lines(status)) or None
+
+
+def refresh_paused(status: Any) -> bool:
+    """The server's own rule, the same one the web asks. Unknown is not paused."""
+    access = status.get("access") if isinstance(status, dict) else None
+    return isinstance(access, dict) and access.get("state") == "closed"
+
+
+def spend_note(summary: dict[str, Any], status: Any) -> str | None:
+    """Everything stderr says beside a figure, or None.
+
+    While refresh is paused the billing message replaces the staleness note,
+    which would send the user to a command the server is going to refuse.
+    """
+    billing = billing_note(status)
+    if refresh_paused(status):
+        return billing
+    stale = staleness_note(summary)
+    return "\n".join(note for note in (billing, stale) if note) or None
+
+
 def _stale_card_label(card: dict[str, Any]) -> str:
     """``Anthropic (40 days)``, or ``AWS (never fetched, can't connect)``.
 

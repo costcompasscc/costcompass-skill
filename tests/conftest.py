@@ -125,3 +125,11 @@ def json_router() -> Callable[
         return handler
 
     return factory
+
+
+@pytest.fixture
+def clean_env(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.delenv(config.ENV_API_KEY, raising=False)
+    monkeypatch.delenv(config.ENV_API_URL, raising=False)
+    return tmp_path

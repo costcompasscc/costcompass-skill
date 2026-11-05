@@ -133,12 +133,10 @@ def test_plan_breakdown_rejects_extra_arg():
 # --- CLI wiring ----------------------------------------------------------
 
 
-@pytest.fixture
-def clean_env(tmp_path, monkeypatch):
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
-    monkeypatch.delenv(config.ENV_API_KEY, raising=False)
-    monkeypatch.delenv(config.ENV_API_URL, raising=False)
-    return tmp_path
+@pytest.fixture(autouse=True)
+def no_billing_read_after_a_refresh(monkeypatch):
+    """Refresh tests fake the run, and nothing here may reach a real server."""
+    monkeypatch.setattr(main, "_fresh_billing_status", lambda cfg, key: None)
 
 
 def test_vault_without_refresh_errors(clean_env, monkeypatch):
@@ -218,6 +216,10 @@ def test_total_happy_path(clean_env, monkeypatch):
         def preferences(self):
             return {}
 
+        def billing_status(self):
+
+            return {"access": {"state": "active"}, "notices": []}
+
         def summary(self, provider=None):
             return {"mtd": {"USD": 7.0}}
 
@@ -243,6 +245,10 @@ def test_total_json(clean_env, monkeypatch):
         def preferences(self):
             return {}
 
+        def billing_status(self):
+
+            return {"access": {"state": "active"}, "notices": []}
+
         def summary(self, provider=None):
             return {"mtd": {"USD": 7.0}, "forecast": {"USD": 9.0}}
 
@@ -250,7 +256,7 @@ def test_total_json(clean_env, monkeypatch):
     result = runner.invoke(main.app, ["mtd", "--json"])
     assert result.exit_code == 0
     data = json.loads(result.output)
-    assert data == {"mtd": {"USD": 7.0}, "forecast": {"USD": 9.0}}
+    assert data == {"mtd": {"USD": 7.0}, "forecast": {"USD": 9.0}, "notices": []}
 
 
 def test_details_json(clean_env, monkeypatch):
@@ -268,6 +274,10 @@ def test_details_json(clean_env, monkeypatch):
 
         def preferences(self):
             return {}
+
+        def billing_status(self):
+
+            return {"access": {"state": "active"}, "notices": []}
 
         def summary(self, provider=None):
             return {
@@ -321,6 +331,10 @@ class _FakeCardsClient:
 
     def preferences(self):
         return {}
+
+    def billing_status(self):
+
+        return {"access": {"state": "active"}, "notices": []}
 
     def summary(self, provider=None):
         # The breakdown payload has nowhere to carry scope-level facts, so the
@@ -696,6 +710,10 @@ class _StaleClient:
 
     def preferences(self):
         return {}
+
+    def billing_status(self):
+
+        return {"access": {"state": "active"}, "notices": []}
 
     def summary(self, provider=None):
         return {

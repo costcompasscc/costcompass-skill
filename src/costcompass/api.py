@@ -150,6 +150,10 @@ class VaultRevisionConflict(ApiError):
         super().__init__(message, status=409)
 
 
+# Advisory: a figure waits on this read, and nothing is lost by giving up on it.
+BILLING_STATUS_TIMEOUT_SECONDS = 5.0
+
+
 class Client:
     def __init__(
         self,
@@ -185,11 +189,17 @@ class Client:
         params: dict[str, Any] | None = None,
         json: Any | None = None,
         none_on_404: bool = False,
+        timeout: Any = httpx.USE_CLIENT_DEFAULT,
     ) -> httpx.Response | None:
         url = f"{self.base_url}{path}"
         try:
             resp = self._http.request(
-                method, url, headers=self._headers, params=params, json=json
+                method,
+                url,
+                headers=self._headers,
+                params=params,
+                json=json,
+                timeout=timeout,
             )
         except httpx.RequestError as exc:
             raise ApiError(f"Could not reach {self.base_url}: {exc}") from exc
@@ -230,8 +240,9 @@ class Client:
         *,
         params: dict[str, Any] | None = None,
         json: Any | None = None,
+        timeout: Any = httpx.USE_CLIENT_DEFAULT,
     ) -> Any:
-        resp = self._request(method, path, params=params, json=json)
+        resp = self._request(method, path, params=params, json=json, timeout=timeout)
         assert resp is not None  # none_on_404 not used on this path
         try:
             return resp.json()
@@ -249,6 +260,12 @@ class Client:
         ``primary_currency`` (design §6.2 / §4.2). Fetched per command so a
         change made on another surface is picked up here."""
         return self._json("GET", "/account/preferences")
+
+    def billing_status(self) -> Any:
+        """``GET /billing/status``: notices and access, worded by the server."""
+        return self._json(
+            "GET", "/billing/status", timeout=BILLING_STATUS_TIMEOUT_SECONDS
+        )
 
     def summary(self, provider: str | None = None) -> dict[str, Any]:
         params = {"provider": provider} if provider else None

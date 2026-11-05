@@ -93,4 +93,7 @@ meanings. For a service or breakdown, chain the matching `mtd …` command after
 - Report the **all-in card total** by default; only break out "subscription vs
   usage" when the user explicitly asks. (Full field meanings in the reference.)
 - Format money plainly (`$131.01`). Note "data as of …" when `newest_fetched_at` is set.
+- If `notices` is non-empty, relay each `message` and its `action.url` once,
+  after the figures, in the server's words. It is about the user's CostCompass
+  account, not their provider spend. `null` means unknown, so say nothing.
 - Never expose the API key, the vault password, or internal card UUIDs.

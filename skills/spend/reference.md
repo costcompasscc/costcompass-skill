@@ -176,6 +176,9 @@ the valid names — pass them back to the user; don't invent a mapping.
   account holds money in (`{"USD": 5.32, "LKR": 2900.0}`). Report each currency's
   figure separately and never add them: `LKR 2,900` cannot be ranked against
   `$5.32`. A single-currency account has exactly one entry.
+- `notices` — billing notices about the user's CostCompass account, in every
+  `--json` document. Each has `code`, `message`, `short_message` and
+  `action.url`. `[]` means none; `null` means they could not be read.
 - `mtd` — the headline month-to-date figure, per currency.
 - `burn_rate_7day` — total daily burn over the last 7 days, **including
   subscriptions** (e.g. a Claude Max plan fee dominates it), per currency.
