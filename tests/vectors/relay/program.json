@@ -498,6 +498,238 @@
       }
     },
     {
+      "name": "run-budget-spent-mid-poll",
+      "auth_headers": {
+        "Authorization": "Bearer t"
+      },
+      "signing_token": "tok",
+      "program": {
+        "purpose": "billing",
+        "bindings": {},
+        "steps": [
+          {
+            "kind": "request",
+            "request": {
+              "host": "bq",
+              "path": "/q",
+              "method": "POST",
+              "query": {},
+              "headers": {},
+              "body": null,
+              "purpose": "billing",
+              "req_sig": "sig"
+            },
+            "extract": [
+              {
+                "path": "jobId",
+                "as_binding": "jobId",
+                "coerce": "string"
+              }
+            ],
+            "stop_on_status_gte": 400
+          },
+          {
+            "kind": "poll",
+            "request": {
+              "host": "bq",
+              "path": "/jobs/{jobId}",
+              "method": "GET",
+              "query": {},
+              "headers": {},
+              "body": null,
+              "purpose": "billing"
+            },
+            "until": {
+              "any_of": [
+                {
+                  "kind": "falsey",
+                  "binding": "done"
+                }
+              ]
+            },
+            "extract": [
+              {
+                "path": "done",
+                "as_binding": "done",
+                "coerce": "bool"
+              }
+            ],
+            "require_bindings": [
+              "jobId"
+            ],
+            "deadline_ms": 90000,
+            "max_iterations": 64,
+            "stop_on_status_gte": 400
+          }
+        ]
+      },
+      "broker_script": [
+        {
+          "status": 200,
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body_b64": "eyJqb2JJZCI6ImFiYyJ9",
+          "signature": "s"
+        },
+        {
+          "status": 200,
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body_b64": "eyJkb25lIjpmYWxzZX0=",
+          "signature": "s"
+        }
+      ],
+      "run_budget_left": [
+        true,
+        true,
+        false
+      ],
+      "expect": {
+        "requests": [
+          {
+            "method": "POST",
+            "host": "bq",
+            "path": "/q",
+            "query": "",
+            "headers": {
+              "Authorization": "Bearer t"
+            },
+            "body": null,
+            "signing_token": "tok",
+            "req_sig": "sig"
+          },
+          {
+            "method": "GET",
+            "host": "bq",
+            "path": "/jobs/abc",
+            "query": "",
+            "headers": {
+              "Authorization": "Bearer t"
+            },
+            "body": null,
+            "signing_token": "tok",
+            "req_sig": null
+          }
+        ],
+        "responses": [
+          {
+            "kind": "relayed",
+            "status": 200,
+            "request_url": "https://bq/q",
+            "request_purpose": "billing",
+            "body_b64": "eyJqb2JJZCI6ImFiYyJ9",
+            "signature": "s",
+            "headers": {
+              "content-type": "application/json"
+            },
+            "synthetic": false
+          },
+          {
+            "kind": "relayed",
+            "status": 200,
+            "request_url": "https://bq/jobs/abc",
+            "request_purpose": "billing",
+            "body_b64": "eyJkb25lIjpmYWxzZX0=",
+            "signature": "s",
+            "headers": {
+              "content-type": "application/json"
+            },
+            "synthetic": false
+          },
+          {
+            "kind": "provider_error",
+            "status": 504,
+            "error": "run deadline exceeded",
+            "synthetic": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "run-budget-spent-before-first-forward",
+      "auth_headers": {
+        "Authorization": "Bearer t"
+      },
+      "signing_token": "tok",
+      "program": {
+        "purpose": "billing",
+        "bindings": {},
+        "steps": [
+          {
+            "kind": "request",
+            "request": {
+              "host": "bq",
+              "path": "/q",
+              "method": "POST",
+              "query": {},
+              "headers": {},
+              "body": null,
+              "purpose": "billing",
+              "req_sig": "sig"
+            },
+            "extract": [
+              {
+                "path": "jobId",
+                "as_binding": "jobId",
+                "coerce": "string"
+              }
+            ],
+            "stop_on_status_gte": 400
+          },
+          {
+            "kind": "poll",
+            "request": {
+              "host": "bq",
+              "path": "/jobs/{jobId}",
+              "method": "GET",
+              "query": {},
+              "headers": {},
+              "body": null,
+              "purpose": "billing"
+            },
+            "until": {
+              "any_of": [
+                {
+                  "kind": "falsey",
+                  "binding": "done"
+                }
+              ]
+            },
+            "extract": [
+              {
+                "path": "done",
+                "as_binding": "done",
+                "coerce": "bool"
+              }
+            ],
+            "require_bindings": [
+              "jobId"
+            ],
+            "deadline_ms": 90000,
+            "max_iterations": 64,
+            "stop_on_status_gte": 400
+          }
+        ]
+      },
+      "broker_script": [],
+      "run_budget_left": [
+        false
+      ],
+      "expect": {
+        "requests": [],
+        "responses": [
+          {
+            "kind": "provider_error",
+            "status": 504,
+            "error": "run deadline exceeded",
+            "synthetic": false
+          }
+        ]
+      }
+    },
+    {
       "name": "broker-transport-error",
       "auth_headers": {},
       "signing_token": "tok",

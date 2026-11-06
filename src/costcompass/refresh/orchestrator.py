@@ -168,11 +168,12 @@ def _acquire_run_lock() -> Generator[None]:
 # the two retry constants equal across the three — the retry pair multiplies
 # into the overrun, so a relay that drifts to a larger product re-opens it.
 #
-# Three seams consult it, all at points where no forward is in flight: before a
-# worker claims its next entry, before a flat request is issued, and — since a
-# deadline-blind backoff was worth ~40 minutes on its own — before each retry
-# sleep (``BrokerClient.forward_with_retry``'s ``can_wait``). Nothing already
-# issued is interrupted.
+# Four seams consult it, all at points where no forward is in flight: before a
+# worker claims its next entry, before a flat request is issued, before each
+# forward of a program (``program.run_program``'s ``budget_allows(0.0)``), and
+# — since a deadline-blind backoff was worth ~40 minutes on its own — before
+# each retry sleep (``BrokerClient.forward_with_retry``'s ``can_wait``). Nothing
+# already issued is interrupted.
 #
 # WALL clock (``time.time``), not monotonic, and deliberately so: what this
 # budget bounds keeps elapsing while the machine sleeps. The relay's refresh
@@ -956,7 +957,11 @@ def _process_entry(
         # submitForwardCapExceeded and the macOS runPlan.
         try:
             responses = program.run_program(
-                plan["program"], sign, signing_token, broker
+                plan["program"],
+                sign,
+                signing_token,
+                broker,
+                budget_allows=budget_allows,
             )
         except BrokerForwardCapError:
             responses = [

@@ -20,6 +20,13 @@ Failure mapping (CRITICAL): broker-transport failures and poll deadlines
 produce an UNSIGNED, NON-SYNTHETIC provider-error response (so the App
 Server's status taxonomy classifies it), never a throw or a synthetic
 stub. ``BrokerForwardCapError`` is the one propagated exception.
+
+The run budget is the same kind of stop: before every forward the interpreter
+asks the orchestrator whether any of the run is left (``budget_allows(0.0)``,
+the predicate its other seams use), and once it is spent it emits a 504
+provider-error and ends the program. The responses already fetched still go up
+with it. Without this a program started near the end of the budget ran on past
+it, and billing refuses a run's responses once its access deadline passes.
 """
 
 from __future__ import annotations
@@ -113,6 +120,12 @@ class _Ctx:
     program: dict[str, Any]
     out: list[dict[str, Any]]
     now: Clock
+    budget_allows: Callable[[float], bool]
+
+
+def _unbounded_run(_seconds: float) -> bool:
+    """No run budget: a caller outside a refresh run (tests, the vectors)."""
+    return True
 
 
 def run_program(
@@ -121,9 +134,15 @@ def run_program(
     signing_token: str | None,
     broker_client: BrokerClient,
     now: Clock = _now_ms,
+    budget_allows: Callable[[float], bool] | None = None,
 ) -> list[dict[str, Any]]:
+    """``budget_allows`` is the run budget's predicate, on the RUN's clock —
+    never mixed with ``now``, which times poll deadlines. ``None`` (a caller
+    outside a refresh run) never stops; the orchestrator passes its own, the
+    same ``None``-tolerant parameter its flat path takes."""
     scope = _Scope(strings=dict(program.get("bindings") or {}))
-    ctx = _Ctx(sign, signing_token, broker_client, program, [], now)
+    allows = budget_allows if budget_allows is not None else _unbounded_run
+    ctx = _Ctx(sign, signing_token, broker_client, program, [], now, allows)
     _run_steps(program.get("steps", []), scope, ctx)
     return ctx.out
 
@@ -316,6 +335,19 @@ def _forward_and_extract(
                 502,
                 program.get("purpose", ""),
                 "substituted path value outside allowed charset",
+            )
+        )
+        return "terminate"
+
+    # The run budget's program seam: nothing is in flight here, so this is
+    # where a spent run stops. A 504 provider-error, never a synthetic stub —
+    # a synthetic one is stripped before process() and would read as a
+    # complete window. After the charset guard so a refused request keeps its
+    # own, more specific error.
+    if not ctx.budget_allows(0.0):
+        out.append(
+            provider_error_response(
+                504, program.get("purpose", ""), "run deadline exceeded"
             )
         )
         return "terminate"

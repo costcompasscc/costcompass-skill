@@ -8,6 +8,7 @@ so the jump lands at a chosen seam instead of an arbitrary moment.
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import threading
@@ -88,6 +89,8 @@ class _Harness:
         # shape that reaches the caller as an ApiError carrying no status.
         self.finalize_status = finalize_status
         self.clock = _Clock()
+        # A FetchProgram to run instead of the flat ``purposes`` plan.
+        self.program: dict | None = None
         self.submitted: list[dict] = []
         self.finalize_bodies: list[dict] = []
         self.forwards = 0
@@ -130,13 +133,11 @@ class _Harness:
                 200, json={"jwe": blob, "revision": 1, "updated_at": "x"}
             )
         if method == "POST" and path.endswith("/fetch-runs"):
-            return httpx.Response(
-                200,
-                json={
-                    "run_id": "run-1",
-                    "fetches": [_entry(p, self.purposes) for p in self.providers],
-                },
-            )
+            fetches = [_entry(p, self.purposes) for p in self.providers]
+            if self.program is not None:
+                for f in fetches:
+                    f["plan"] = {**f["plan"], "requests": [], "program": self.program}
+            return httpx.Response(200, json={"run_id": "run-1", "fetches": fetches})
         if "/responses" in path:
             with self._lock:
                 self.submitted.append(json.loads(request.content))
@@ -260,6 +261,45 @@ def test_request_loop_banks_siblings_and_stubs_the_tail():
         assert stub["request_url"] == f"https://api.deepseek.test/{purpose}"
         assert stub["request_purpose"] == purpose
 
+    assert h.finalize_bodies == [{"cancelled": False}]
+
+
+def test_program_stops_at_the_budget_and_submits_what_it_fetched():
+    """Budget spent inside a program: the next step is never forwarded, and
+    the entry submits the relayed response plus one 504 provider-error.
+
+    Without this seam a program started near the end of the budget ran on past
+    it and landed after the billing access deadline. Never synthetic: a
+    synthetic response is stripped before process(), and the truncated window
+    would read as complete.
+    """
+    step = {
+        "kind": "request",
+        "request": {
+            "host": "bq.test",
+            "path": "/q",
+            "method": "GET",
+            "headers": {},
+            "purpose": "bq",
+        },
+    }
+    h = _Harness(["google"])
+    h.program = {"purpose": "bq", "bindings": {}, "steps": [step, step]}
+    h.on_forward = lambda count: h.clock.advance(BUDGET_S * 2) if count == 1 else None
+
+    # In-entry truncation: every entry was attempted, so the run resolves and
+    # is not cancelled.
+    h.run(concurrency=1)
+
+    assert h.forwards == 1
+    responses = h.submitted[0]["responses"]
+    assert len(responses) == 2
+    assert responses[0]["signature"] == "s"
+    assert responses[1]["status"] == 504
+    assert responses[1].get("synthetic") is not True
+    assert (
+        "run deadline exceeded" in base64.b64decode(responses[1]["body_b64"]).decode()
+    )
     assert h.finalize_bodies == [{"cancelled": False}]
 
 

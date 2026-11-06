@@ -220,6 +220,22 @@ def _clock(vec: dict):
     return now
 
 
+def _run_budget(vec: dict):
+    # One authored "is any run budget left?" answer per consult, the last
+    # repeating; absent → never spent — matches the browser/macOS.
+    left = vec.get("run_budget_left")
+    if left is None:
+        return None
+    idx = [0]
+
+    def budget_allows(_seconds: float) -> bool:
+        i = min(idx[0], len(left) - 1)
+        idx[0] += 1
+        return bool(left[i])
+
+    return budget_allows
+
+
 @pytest.mark.parametrize("vec", _PROGRAM, ids=_ids(_PROGRAM))
 def test_program_vector(vec: dict) -> None:
     broker = _CapturingBroker(vec["broker_script"])
@@ -229,6 +245,7 @@ def test_program_vector(vec: dict) -> None:
         vec.get("signing_token"),
         broker,
         now=_clock(vec),
+        budget_allows=_run_budget(vec),
     )
     got = {
         "requests": [_norm_request(r) for r in broker.requests],
