@@ -259,7 +259,7 @@ def _breakdown_payload(
 
 
 def _reader_preferences(client: api.Client) -> dict[str, Any]:
-    """``display_locale`` / ``primary_currency``, or empty on any failure.
+    """``display_locale`` / ``primary_currency`` / ``timezone``, or empty on any failure.
 
     Display policy only: a CLI that cannot read them must still print the
     figures, so this degrades to the product defaults rather than failing the
@@ -456,6 +456,7 @@ def mtd(
                             models,
                             locale=locale,
                             primary_currency=primary,
+                            time_zone=preferences.get("timezone"),
                         ),
                         status,
                         render.spend_note(summary, status),

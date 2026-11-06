@@ -77,6 +77,7 @@ def _render(scenario: str) -> str:
                     models,
                     locale=locale,
                     primary_currency=primary,
+                    time_zone="UTC",
                 ),
             )
         )

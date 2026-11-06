@@ -21,4 +21,4 @@ report/04	LKR 4,300.0026%
 report/05	$67.74
 report/06	LKR 12,000.00
 report/07	LKR 4,300.00
-report/08	Generated 15 April 2026, 12:00 UTC
+report/08	Generated Apr 15, 2026, 12:00 PM UTC

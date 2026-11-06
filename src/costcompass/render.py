@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import math
 import re
+from datetime import datetime, tzinfo
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from . import currency_totals as ct
 from .api import ApiError, required_totals
@@ -447,6 +449,7 @@ def format_details(
     *,
     locale: str = DEFAULT_LOCALE,
     primary_currency: str | None = None,
+    time_zone: str | None = None,
 ) -> str:
     """Headline metrics + per-model breakout grouped by currency, then surface.
 
@@ -474,7 +477,9 @@ def format_details(
         if index:
             lines.append("")
         lines.extend(
-            _details_headline(display_name, summary, validated, currency, locale)
+            _details_headline(
+                display_name, summary, validated, currency, locale, time_zone
+            )
         )
 
     model_currencies = ct.ordered_union(
@@ -495,12 +500,38 @@ def format_details(
     return "\n".join(lines)
 
 
+def _reader_zone(name: str | None) -> tzinfo | None:
+    """The saved zone, or None for this machine's: no zone saved, or one this
+    machine has no data for (Windows ships none)."""
+    if not name:
+        return None
+    try:
+        return ZoneInfo(name)
+    except (KeyError, ValueError, OSError):  # ZoneInfoNotFoundError is a KeyError
+        return None
+
+
+def format_moment(iso: str, time_zone: str | None) -> str:
+    """ "Nov 5, 2026, 11:30 AM PST": the date, the time and always the zone. A
+    value that is not a timestamp prints as sent, cleaned."""
+    try:
+        when = datetime.fromisoformat(iso).astimezone(_reader_zone(time_zone))
+    except (TypeError, ValueError):
+        return safe_text(iso)
+    hour = when.hour % 12 or 12
+    return safe_text(
+        f"{when:%b} {when.day}, {when.year}, {hour}:{when.minute:02d} "
+        f"{'AM' if when.hour < 12 else 'PM'} {when.tzname()}"
+    )
+
+
 def _details_headline(
     display_name: str,
     summary: dict[str, Any],
     metrics: dict[str, dict[str, float]],
     currency: str,
     locale: str,
+    time_zone: str | None,
 ) -> list[str]:
     lines = [
         f"{safe_text(display_name)} — "
@@ -525,7 +556,9 @@ def _details_headline(
         ),
     ]
     if summary.get("newest_fetched_at"):
-        lines.append(f"  data as of       : {safe_text(summary['newest_fetched_at'])}")
+        lines.append(
+            f"  data as of       : {format_moment(summary['newest_fetched_at'], time_zone)}"
+        )
     note = incomplete_window_note(summary)
     if note:
         lines.append(f"  {note}")
