@@ -819,5 +819,5 @@ def test_refresh_never_warns_about_stale_data(clean_env, monkeypatch):
     monkeypatch.setattr(main.orchestrator, "run", lambda *a, **k: [])
     result = runner.invoke(main.app, ["mtd", "refresh", "--vault"])
     assert result.exit_code == 0
-    assert "Not updated in" not in result.stderr
-    assert "Not updated in" not in result.stdout
+    assert "Not updated" not in result.stderr
+    assert "Not updated" not in result.stdout
