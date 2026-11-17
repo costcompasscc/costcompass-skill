@@ -105,29 +105,6 @@ def make_api() -> Callable[..., api.Client]:
 
 
 @pytest.fixture
-def json_router() -> Callable[
-    [dict[str, Any]], Callable[[httpx.Request], httpx.Response]
-]:
-    """Map '{METHOD} {path}' -> json body (or (status, body))."""
-
-    def factory(routes: dict[str, Any]) -> Callable[[httpx.Request], httpx.Response]:
-        def handler(request: httpx.Request) -> httpx.Response:
-            key = f"{request.method} {request.url.path}"
-            if key not in routes:
-                return httpx.Response(404, json={"error": "no route"})
-            entry = routes[key]
-            if isinstance(entry, tuple):
-                status, body = entry
-            else:
-                status, body = 200, entry
-            return httpx.Response(status, json=body)
-
-        return handler
-
-    return factory
-
-
-@pytest.fixture
 def clean_env(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     monkeypatch.delenv(config.ENV_API_KEY, raising=False)
