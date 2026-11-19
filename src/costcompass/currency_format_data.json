@@ -1,7 +1,6 @@
 {
   "_provenance": {
     "generator": "scripts/lib/currency-format-table.mjs",
-    "node": "22.22.3",
     "icu": "78.2",
     "cldr": "48.0"
   },
