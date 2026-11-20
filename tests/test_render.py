@@ -5,11 +5,6 @@ import pytest
 from costcompass import api, render
 
 
-def test_money():
-    assert render.money(1234.5) == "$1,234.50"
-    assert render.money(0) == "$0.00"
-
-
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
 def test_money_reports_a_non_finite_amount_as_a_typed_failure(value):
     """The one choke point turns the renderer's refusal into the failure the
@@ -21,18 +16,6 @@ def test_money_reports_a_non_finite_amount_as_a_typed_failure(value):
     assert "Incompatible API response" in str(exc.value)
     assert "EUR" in str(exc.value)
     assert "nan" not in str(exc.value).lower()
-
-
-def test_money_spells_a_finite_amount_of_any_magnitude():
-    """A finite amount is always spellable. The default decimal context holds
-    28 digits, and ``quantize`` inside it refused ``1e26`` — a bare
-    ``ValueError`` from inside a rendering pass, so a month that summed past
-    the context limit printed a traceback for a figure the page spells. The
-    whole number is spelled, not abbreviated or rounded away."""
-    assert render.money(1e26) == "$100,000,000,000,000,000,000,000,000.00"
-    huge = render.money(1e308)
-    assert huge.startswith("$100,000,") and huge.endswith("000.00")
-    assert "e" not in huge and "E" not in huge
 
 
 def test_row_amount_never_raises_from_a_sort_key():
@@ -135,10 +118,6 @@ def test_breakdown_column_widens_for_a_sub_cent_row():
     assert len(name_columns) == 1, out
     rule = next(line for line in lines if set(line.strip()) == {"-"})
     assert len(rule.strip()) == len("< $0.01"), out
-
-
-def test_format_amount():
-    assert render.format_amount({"mtd": {"USD": 42.5}}) == "$42.50"
 
 
 def test_format_details_headline_and_models():

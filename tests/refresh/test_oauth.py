@@ -306,18 +306,23 @@ def test_rotation_write_back_confirmed_loss_claims_rotation_lost():
     # The one state that earns the claim: every write is rejected AND every
     # reload still shows the OLD token. The upstream killed that token when it
     # issued the replacement we could not save, so the grant really is dead.
+    puts = []
+
     def api_handler(request: httpx.Request) -> httpx.Response:
         if request.method == "PUT":
+            puts.append(1)
             return httpx.Response(409, json={"error": "revision conflict"})
-        return httpx.Response(200, json=_vault_blob("rt-old", 11))
+        return httpx.Response(200, json=_vault_blob("rt-old", 11 + len(puts)))
 
     resolver = _rotating_resolver(api_handler)
-    with pytest.raises(oauth.OAuthError) as exc:
+    with pytest.raises(oauth.OAuthError, match="could not save it") as exc:
         resolver._persist_rotated_sentinel(
             "google", "__google_oauth__", "rt-old", "rt-new", **NO_JITTER
         )
     assert exc.value.status == 409
     assert exc.value.reason == "rotation_lost"
+    # It gave up only after spending the whole retry budget.
+    assert len(puts) == oauth.ROTATION_PERSIST_ATTEMPTS
 
 
 def test_rotation_write_back_final_conflict_sees_our_token_saved():
@@ -643,24 +648,6 @@ def _count_mints(resolver):
 
     resolver._oauth.mint = counting_mint
     return calls
-
-
-def test_rotation_write_back_gives_up_as_reauth_after_the_budget():
-    puts = []
-
-    def api_handler(request: httpx.Request) -> httpx.Response:
-        if request.method == "PUT":
-            puts.append(1)
-            return httpx.Response(409, json={"error": "revision conflict"})
-        return httpx.Response(200, json=_vault_blob("rt-old", 11 + len(puts)))
-
-    resolver = _rotating_resolver(api_handler)
-    with pytest.raises(oauth.OAuthError, match="could not save it") as exc:
-        resolver._persist_rotated_sentinel(
-            "google", "__google_oauth__", "rt-old", "rt-new", **NO_JITTER
-        )
-    assert exc.value.status == 409
-    assert len(puts) == oauth.ROTATION_PERSIST_ATTEMPTS
 
 
 @pytest.mark.parametrize("status", [400, 413, 429])

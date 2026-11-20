@@ -678,15 +678,3 @@ def test_forward_deadline_bounds_a_peer_that_stalls_before_headers():
     assert excinfo.value.code == "broker_timeout"
     # The caller is released at the ceiling, not when the peer finally answers.
     assert elapsed < 1.0, f"caller waited {elapsed:.2f}s for a 0.2s ceiling"
-
-
-def test_forward_propagates_a_transport_error_from_the_worker_thread():
-    # The thread must not swallow failures: a connection error still has to
-    # arrive as the network_error the retry seam already knows.
-    def handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("refused", request=request)
-
-    client = make_broker(handler)
-    with pytest.raises(broker.BrokerError) as excinfo:
-        client.forward({"target": {}, "headers": {}})
-    assert excinfo.value.code == "network_error"

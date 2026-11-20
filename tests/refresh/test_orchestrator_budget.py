@@ -489,21 +489,6 @@ def test_concurrent_drain_is_consistent():
     assert h.finalize_bodies == [{"cancelled": True}]
 
 
-def test_deadline_still_raised_when_the_cancelling_finalize_fails():
-    """The deadline is the cause worth reporting, and the run is the client's to
-    abandon whether or not this finalize landed. The row is then stranded
-    ``running`` until the retention horizon — there is no server-side reaper."""
-    h = _Harness(["deepseek", "openai", "anthropic"], finalize_status=500)
-    h.on_submit = lambda: h.clock.advance(BUDGET_S * 2)
-
-    with pytest.raises(orchestrator.RefreshDeadlineExceeded) as caught:
-        h.run(concurrency=1)
-
-    # The deadline sentence survives intact — it is the actionable one, and the
-    # stranded-row note must not displace it.
-    assert "Refresh took too long" in str(caught.value)
-
-
 def test_a_failed_cancelling_finalize_names_its_status():
     """This relay has no logger and no telemetry, so the message main prints is
     the only channel the failure has. Status only, never the server's error text
@@ -516,6 +501,9 @@ def test_a_failed_cancelling_finalize_names_its_status():
         h.run(concurrency=1)
 
     message = str(caught.value)
+    # The deadline sentence survives intact: it is the actionable one, and the
+    # stranded-row note must not displace it.
+    assert "Refresh took too long" in message
     assert "was not told this run was cancelled" in message
     assert "HTTP 500" in message
     # The body the server sent back with that status stays out of the line.

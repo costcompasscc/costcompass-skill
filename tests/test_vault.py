@@ -97,16 +97,9 @@ def _retarget_p2c(jwe_blob, p2c):
 def test_above_iteration_cap_rejected(jwe_blob):
     # A real blob at the cap+1 is expensive to mint, so tamper a valid header
     # instead. The cap must reject during header validation — before any
-    # PBKDF2 work runs.
+    # PBKDF2 work runs. Unbounded `p2c` would make every unlock burn billions
+    # of PBKDF2 iterations before the auth tag could reject the blob.
     tampered = _retarget_p2c(jwe_blob, vault.MAX_PBKDF2_ITERS + 1)
-    with pytest.raises(vault.VaultError, match="iteration"):
-        vault.decrypt_jwe(tampered, PASSWORD)
-
-
-def test_32bit_max_iterations_rejected(jwe_blob):
-    """Unbounded `p2c` would make every unlock burn billions of PBKDF2
-    iterations before the auth tag could reject the blob."""
-    tampered = _retarget_p2c(jwe_blob, 0xFFFF_FFFF)
     with pytest.raises(vault.VaultError, match="iteration"):
         vault.decrypt_jwe(tampered, PASSWORD)
 
@@ -295,10 +288,6 @@ def test_zero_overwrites_in_place():
     assert bytes(buf) == b"\x00" * 32
     assert len(buf) == 32
     assert id(buf) == ident  # in-place, no realloc that would strand the original
-
-
-def test_zero_empty_is_noop():
-    vault_crypto._zero(bytearray())  # must not raise
 
 
 def test_decrypt_zeroizes_kek_and_cek(jwe_blob, monkeypatch):

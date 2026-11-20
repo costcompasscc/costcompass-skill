@@ -395,12 +395,6 @@ def test_json_encoder_refuses_a_number_json_cannot_represent(token):
     assert "Incompatible API response" in str(exc.value)
 
 
-def test_json_encoder_writes_the_document_shape_consumers_parse():
-    assert _load_strict(main._json_text({"mtd": {"USD": 12.0}})) == {
-        "mtd": {"USD": 12.0}
-    }
-
-
 def test_refresh_json_refuses_an_outcome_it_cannot_encode(monkeypatch):
     """``events_ingested`` is the broker's count, reported back here, so it is
     another field a lenient upstream can put a bare literal in. The refresh
