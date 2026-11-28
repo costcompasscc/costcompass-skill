@@ -45,6 +45,7 @@
       "display_name": "Design tool",
       "free_lines": [],
       "key": "subscription:sub-golden-standalone-0001",
+      "limit": null,
       "model_breakdown": []
     }
   ],

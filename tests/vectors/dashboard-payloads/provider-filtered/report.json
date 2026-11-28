@@ -57,6 +57,7 @@
       "display_name": "Anthropic (Claude)",
       "free_lines": [],
       "key": "provider:anthropic:",
+      "limit": null,
       "model_breakdown": [
         {
           "amount": 41.0,
@@ -103,6 +104,7 @@
       "display_name": "OpenAI",
       "free_lines": [],
       "key": "provider:openai:",
+      "limit": null,
       "model_breakdown": [
         {
           "amount": 13.45,

@@ -234,6 +234,42 @@
         color: var(--ink-muted);
         white-space: nowrap;
       }
+      /* The spending limit sits under the name, on the share line's row:
+         no taller section (design screen 08). The words carry the verdict,
+         so a black-and-white print loses only the colour. */
+      .svc-limit {
+        font-family: sans-serif;
+        font-size: 7.5pt;
+        color: var(--ink-faint);
+        white-space: nowrap;
+        margin-top: 2pt;
+      }
+      .svc-limit.warning { color: #b9801c; }
+      .svc-limit.critical { color: #8b2b2b; }
+      .svc-limit .gap-critical { font-weight: 600; }
+      .limit-track {
+        position: relative;
+        display: inline-block;
+        width: 34pt;
+        height: 2.5pt;
+        margin-right: 4pt;
+        vertical-align: middle;
+        background: rgba(17, 17, 17, 0.08);
+      }
+      .limit-fill {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        background: currentColor;
+      }
+      .limit-tick {
+        position: absolute;
+        top: -1pt;
+        bottom: -1pt;
+        width: 0.5pt;
+        background: var(--ink-faint);
+      }
       .pill {
         font-size: 6.5pt;
         letter-spacing: 0.04em;
@@ -442,6 +478,7 @@
           <span class="swatch"
                 style="background: #4F86F7"></span>
           Design tool
+          
           
         </div>
         <div class="svc-figures">

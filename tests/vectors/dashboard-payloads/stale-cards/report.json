@@ -65,6 +65,7 @@
       "display_name": "OpenAI",
       "free_lines": [],
       "key": "provider:openai:",
+      "limit": null,
       "model_breakdown": [
         {
           "amount": 6.5,
@@ -98,6 +99,7 @@
       "display_name": "Mock Provider",
       "free_lines": [],
       "key": "provider:mock:",
+      "limit": null,
       "model_breakdown": [
         {
           "amount": 2.25,
