@@ -289,6 +289,29 @@ def _fresh_billing_status(cfg: config.Config, key: str) -> Any:
         return _billing_status(client)
 
 
+def _limit_cards(client: api.Client) -> list[Any] | None:
+    """The account's near- and over-limit cards after a refresh, or None.
+
+    Advisory like the billing status: a run that already succeeded must not
+    fail because this read did. Account-wide rather than scoped to a refreshed
+    service, because the question it answers is "is anything near its limit
+    now", and the refresh orchestrator (a lockstep relay file) keeps its own
+    closing read to the figure it prints.
+    """
+    try:
+        summary = client.summary()
+    except api.ApiError:
+        return None
+    cards = summary.get("limit_cards") if isinstance(summary, dict) else None
+    return cards if isinstance(cards, list) else None
+
+
+def _fresh_after_refresh(cfg: config.Config, key: str) -> tuple[Any, list[Any] | None]:
+    """Billing status and limit cards for the refresh path, in one client."""
+    with api.Client(cfg.api_url, key) as client:
+        return _billing_status(client), _limit_cards(client)
+
+
 def _paused_lines(exc: api.BillingPaused, status: Any) -> list[str]:
     """Why the server refused the run, from the status (never the 402's body).
 
@@ -369,14 +392,18 @@ def mtd(
                 echo=(lambda *_: None) if as_json else typer.echo,
                 progress=progress,
             )
-            status = _fresh_billing_status(cfg, key)
+            status, limit_cards = _fresh_after_refresh(cfg, key)
             # Inside the same handler as the run itself: `_json_text` refuses a
             # document it cannot encode with an ApiError, and that belongs on
             # the same err/no-stdout path as a failed run.
             if as_json:
-                typer.echo(_json_text(_with_notices(_refresh_payload(result), status)))
+                payload = _refresh_payload(result)
+                if limit_cards is not None:
+                    payload["limit_cards"] = limit_cards
+                typer.echo(_json_text(_with_notices(payload, status)))
             else:
-                note = render.billing_note(status)
+                limits = render.limit_note({"limit_cards": limit_cards or []})
+                note = "\n".join(n for n in (render.billing_note(status), limits) if n)
                 if note:
                     typer.echo(note, err=True)
         except api.BillingPaused as exc:

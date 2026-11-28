@@ -621,3 +621,91 @@ def test_format_subscription_keeps_a_foreign_fee_in_its_own_currency():
     out = render.format_subscription("Design tool", {"LKR": 2900.0})
     assert "LKR\u00a02,900.00 month-to-date" in out
     assert "$" not in out
+
+
+def test_limit_note_lists_near_and_over_cards_in_the_servers_order():
+    summary = {
+        "limit_cards": [
+            {
+                "provider_id": "anthropic",
+                "instance_key": "",
+                "display_name": "Anthropic",
+                "level": "critical",
+                "percent": 109,
+            },
+            {
+                "provider_id": "openai",
+                "instance_key": "",
+                "display_name": "OpenAI",
+                "level": "warning",
+                "percent": 82,
+            },
+        ]
+    }
+    assert render.limit_note(summary) == (
+        "Spending limits: Anthropic over limit (109%), OpenAI near limit (82%)."
+    )
+
+
+def test_limit_note_is_silent_without_limits_or_on_an_older_server():
+    assert render.limit_note({"limit_cards": []}) is None
+    assert render.limit_note({}) is None
+    assert (
+        render.limit_note({"limit_cards": [{"level": "someday", "percent": 1}]}) is None
+    )
+
+
+def test_spend_note_carries_the_limit_line_beside_the_figure():
+    summary = {
+        "enabled_provider_count": 1,
+        "limit_cards": [
+            {
+                "provider_id": "openai",
+                "display_name": "OpenAI",
+                "level": "warning",
+                "percent": 80,
+            }
+        ],
+    }
+    assert (
+        render.spend_note(summary, None) == "Spending limits: OpenAI near limit (80%)."
+    )
+
+
+def test_limit_note_cleans_names_and_falls_back_to_the_provider_id():
+    note = render.limit_note(
+        {
+            "limit_cards": [
+                {"display_name": "Evil\x1b[31m", "level": "critical", "percent": 109},
+                {"provider_id": "openai", "level": "warning", "percent": 82},
+            ]
+        }
+    )
+    assert note is not None
+    assert "\x1b" not in note
+    assert "openai near limit (82%)" in note
+
+
+def test_limit_note_skips_a_percent_that_is_not_a_whole_number():
+    for percent in (True, 82.0, "82"):
+        card = {"display_name": "OpenAI", "level": "warning", "percent": percent}
+        assert render.limit_note({"limit_cards": [card]}) is None
+
+
+def test_a_paused_account_still_sees_its_limit_line():
+    status = {
+        "access": {"state": "closed"},
+        "notices": [{"message": "Refresh is paused.", "action": {"url": "https://x"}}],
+    }
+    summary = {
+        "enabled_provider_count": 1,
+        "stale_cards": [{"display_name": "AWS", "days": 9}],
+        "limit_cards": [
+            {"display_name": "OpenAI", "level": "critical", "percent": 101}
+        ],
+    }
+    note = render.spend_note(summary, status)
+    assert (
+        note
+        == "Refresh is paused. https://x\nSpending limits: OpenAI over limit (101%)."
+    )

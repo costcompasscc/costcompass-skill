@@ -424,6 +424,50 @@ def test_refresh_json_forces_quiet_and_emits_payload(clean_env, monkeypatch):
     }
 
 
+def _fake_refresh(monkeypatch, limit_cards):
+    monkeypatch.setenv(config.ENV_API_KEY, "sk-x")
+    monkeypatch.setattr(main, "_read_vault_password", lambda: "pw")
+    monkeypatch.setattr(
+        main.orchestrator,
+        "run",
+        lambda *a, **kw: orchestrator.RefreshResult(outcomes=[], mtd={"USD": 131.2}),
+    )
+    monkeypatch.setattr(
+        main, "_fresh_after_refresh", lambda cfg, key: (None, limit_cards)
+    )
+
+
+_OVER = [
+    {
+        "provider_id": "anthropic",
+        "display_name": "Anthropic",
+        "level": "critical",
+        "percent": 109,
+    }
+]
+
+
+def test_refresh_says_when_a_card_is_now_over_its_limit(clean_env, monkeypatch):
+    _fake_refresh(monkeypatch, _OVER)
+    result = runner.invoke(main.app, ["mtd", "refresh", "--vault"])
+    assert result.exit_code == 0
+    assert "Spending limits: Anthropic over limit (109%)." in result.output
+
+
+def test_refresh_json_carries_the_limit_cards(clean_env, monkeypatch):
+    _fake_refresh(monkeypatch, _OVER)
+    result = runner.invoke(main.app, ["mtd", "refresh", "--vault", "--json"])
+    assert result.exit_code == 0
+    assert json.loads(result.output)["limit_cards"] == _OVER
+
+
+def test_refresh_json_omits_limit_cards_it_could_not_read(clean_env, monkeypatch):
+    _fake_refresh(monkeypatch, None)
+    result = runner.invoke(main.app, ["mtd", "refresh", "--vault", "--json"])
+    assert result.exit_code == 0
+    assert "limit_cards" not in json.loads(result.output)
+
+
 @pytest.mark.parametrize("extra", [[], ["--json"]])
 def test_refresh_deadline_message_reaches_the_user_in_every_mode(
     clean_env, monkeypatch, extra

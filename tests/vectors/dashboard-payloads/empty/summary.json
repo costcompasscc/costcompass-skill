@@ -5,6 +5,7 @@
   "enabled_provider_count": 0,
   "forecast": {},
   "incomplete_card_count": 0,
+  "limit_cards": [],
   "mtd": {},
   "newest_fetched_at": null,
   "per_provider_burn": {},

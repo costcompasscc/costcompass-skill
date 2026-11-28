@@ -224,13 +224,45 @@ def spend_note(summary: dict[str, Any], status: Any) -> str | None:
     """Everything stderr says beside a figure, or None.
 
     While refresh is paused the billing message replaces the staleness note,
-    which would send the user to a command the server is going to refuse.
+    which would send the user to a command the server is going to refuse. The
+    limit line stays: it is a fact about the figures shown, true whether or
+    not refresh is paused, and it asks the user to run nothing.
     """
     billing = billing_note(status)
+    limits = limit_note(summary)
     if refresh_paused(status):
-        return billing
+        return "\n".join(note for note in (billing, limits) if note) or None
     stale = staleness_note(summary)
-    return "\n".join(note for note in (billing, stale) if note) or None
+    return "\n".join(note for note in (billing, stale, limits) if note) or None
+
+
+def limit_note(summary: dict[str, Any]) -> str | None:
+    """The cards near or over their spending limit, or None.
+
+    ``Spending limits: Anthropic over limit (109%), OpenAI near limit (82%).``
+
+    Every judgement is the server's (``limit_cards`` on the MTD summary, worst
+    first): which cards, which level, what percent. Nothing here compares a
+    figure to a limit. Every card is listed, never truncated, for the same
+    reason ``staleness_note`` lists every stale card. A card with no limit, or
+    one well under it, is absent, so a user without limits sees no new line.
+    """
+    cards = summary.get("limit_cards") or []
+    labels = [_limit_card_label(card) for card in cards if isinstance(card, dict)]
+    labels = [label for label in labels if label]
+    if not labels:
+        return None
+    return f"Spending limits: {', '.join(labels)}."
+
+
+def _limit_card_label(card: dict[str, Any]) -> str | None:
+    """``Anthropic over limit (109%)``, or None for a level this build lacks."""
+    word = {"critical": "over", "warning": "near"}.get(card.get("level"))
+    percent = card.get("percent")
+    if word is None or type(percent) is not int:
+        return None
+    name = safe_text(card.get("display_name") or card.get("provider_id") or "")
+    return f"{name} {word} limit ({percent}%)"
 
 
 def _stale_card_label(card: dict[str, Any]) -> str:
