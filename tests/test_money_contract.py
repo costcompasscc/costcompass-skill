@@ -229,6 +229,8 @@ def _install_api(monkeypatch, summary, cards, *, raw=None):
             body = {"display_locale": None, "primary_currency": None}
         elif path.endswith("/billing/status"):
             body = {"access": {"state": "active"}, "notices": []}
+        elif path.endswith("/notifications/count"):
+            body = {"unread_count": 0}
         elif path.endswith("/fetch-runs"):
             body = {"run_id": "run-1", "fetches": []}
         elif path.endswith("/finalize"):
@@ -270,6 +272,7 @@ def test_refresh_json_preserves_float_output(monkeypatch, value):
         "mtd": {"USD": float(value)},
         "providers": [],
         "notices": [],
+        "unread_notifications": 0,
     }
 
 

@@ -96,4 +96,7 @@ meanings. For a service or breakdown, chain the matching `mtd …` command after
 - If `notices` is non-empty, relay each `message` and its `action.url` once,
   after the figures, in the server's words. It is about the user's CostCompass
   account, not their provider spend. `null` means unknown, so say nothing.
+- If `unread_notifications` is above 0, end with one line saying how many
+  CostCompass notifications are unread and that `costcompass notifications`
+  lists them. `0` or `null` means say nothing.
 - Never expose the API key, the vault password, or internal card UUIDs.

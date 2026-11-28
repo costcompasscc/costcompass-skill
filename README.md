@@ -155,6 +155,8 @@ costcompass mtd claude           # MTD for one service
 costcompass mtd claude details   # that service's totals + per-model breakout
 costcompass mtd breakdown        # every card (providers + subscriptions) ranked, reconciling to the total
 costcompass mtd higgsfield       # a standalone subscription, addressed by name
+costcompass notifications        # your inbox: unread first, then read
+costcompass notifications --read-all   # mark every unread notification read
 costcompass --version            # version + the commit this build was made from
 ```
 
@@ -177,12 +179,17 @@ costcompass mtd claude --json            # one service's summary
 costcompass mtd claude details --json    # { provider_id, display_name, summary, models }
 costcompass mtd breakdown --json         # { totals, cards: [ every provider + subscription ] }
 costcompass mtd refresh --vault --json   # { mtd, providers: [ per-card outcomes ] }
+costcompass notifications --json         # { unread_count, items: [ the server's inbox ] }
+costcompass notifications --read-all --json   # { marked, items: [ the items it marked ] }
 ```
 
 Every document also carries `notices`: the billing notices from
 `GET /billing/status`, each with a `code`, `message`, `short_message` and
 `action.url`. `[]` means there are none. `null` means the CLI could not read
 them, so a script can tell the two apart.
+
+Every `mtd` document also carries `unread_notifications`: how many inbox items
+are unread, or `null` when the CLI could not read the count.
 
 ### Billing notices
 
@@ -191,6 +198,23 @@ A notice such as a trial about to end prints on **stderr**, so
 off stderr and goes in `notices` instead. The one exception is a refused refresh:
 it has no figure or document to carry the reason, so the reason goes on stderr
 with exit 3, `--json` or not.
+
+### Notifications
+
+When something in your inbox is unread (a card near or over its spending
+limit, a card that needs you, a billing notice, news), `mtd` and
+`mtd refresh` add one line on **stderr**:
+
+```
+4 unread notifications. Run: costcompass notifications
+```
+
+`costcompass notifications` lists the items, unread first, each tagged with a
+plain word (`over limit`, `near limit`, `needs you`, `news`) and its age.
+Listing marks nothing read; `--read-all` prints the unread items and marks
+exactly those read, so nothing is cleared unseen, and an item raised after
+that listing stays unread. Read is per
+account, so the web app and the Mac app count it read too.
 
 ### Refresh
 

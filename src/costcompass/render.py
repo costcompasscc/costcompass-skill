@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 import re
-from datetime import datetime, tzinfo
+from datetime import datetime, timezone, tzinfo
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -279,6 +279,118 @@ def _stale_card_label(card: dict[str, Any]) -> str:
         facts.append("can't connect")
     name = safe_text(card.get("display_name") or card.get("provider_id") or "")
     return f"{name} ({', '.join(facts)})"
+
+
+#: The one command that shows the inbox; the ``mtd`` hint names it.
+_NOTIFICATIONS_COMMAND = "costcompass notifications"
+
+
+def unread_note(count: int | None) -> str | None:
+    """``4 unread notifications. Run: costcompass notifications``, or None.
+
+    None at zero and when the count could not be read: a user with nothing new
+    sees no new line, and a failed advisory read is not news either.
+    """
+    if count is None or count <= 0:
+        return None
+    noun = "notification" if count == 1 else "notifications"
+    return f"{count} unread {noun}. Run: {_NOTIFICATIONS_COMMAND}"
+
+
+def notification_tag(item: dict[str, Any]) -> str:
+    """The plain word a terminal shows where the web shows a coloured dot.
+
+    A spending-limit item says which side of its limit the card is on; any
+    other item is news when it is only information and asks something of the
+    user otherwise. Read off the server's ``level``, never re-judged here, and
+    a kind this build has never seen still lands on one of the four words.
+    """
+    level = item.get("level")
+    if item.get("kind") == "spend_limit":
+        return "over limit" if level == "critical" else "near limit"
+    return "news" if level == "info" else "needs you"
+
+
+_TAG_WIDTH = max(len(t) for t in ("over limit", "near limit", "needs you", "news"))
+#: Widest time ``format_raised_at`` produces: "just now", "59m ago", "Nov 27".
+_WHEN_WIDTH = len("just now")
+_BODY_INDENT = " " * (2 + _TAG_WIDTH + 3 + _WHEN_WIDTH + 2)
+
+
+def format_raised_at(iso: Any, time_zone: str | None, now: datetime) -> str:
+    """ "2h ago" inside a day, then a short date ("Nov 27") in the reader's zone.
+
+    Mirrors the web panel's ``formatRaisedAt`` (frontend/src/lib/notifications.ts)
+    so the two surfaces word one item's age the same way. A value that is not
+    a timestamp prints as sent, cleaned.
+    """
+    try:
+        when = datetime.fromisoformat(iso)
+    except (TypeError, ValueError):
+        return safe_text(iso)
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    minutes = math.floor((now - when).total_seconds() / 60)
+    if minutes < 1:
+        return "just now"
+    if minutes < 60:
+        return f"{minutes}m ago"
+    if minutes < 24 * 60:
+        return f"{minutes // 60}h ago"
+    local = when.astimezone(_reader_zone(time_zone))
+    return f"{local:%b} {local.day}"
+
+
+def _one_line(value: Any) -> str:
+    """Server text on one line: whitespace collapsed first, because
+    ``safe_text`` deletes a line break and would glue two words."""
+    return safe_text(" ".join(str(value or "").split()))
+
+
+def _notification_lines(
+    item: dict[str, Any], time_zone: str | None, now: datetime
+) -> list[str]:
+    tag = notification_tag(item)
+    when = format_raised_at(item.get("raised_at"), time_zone, now)
+    title = _one_line(item.get("title"))
+    if item.get("resolved") is True:
+        title = f"{title} (fixed)"
+    lines = [f"  {tag:<{_TAG_WIDTH}}   {when:<{_WHEN_WIDTH}}  {title}"]
+    body = _one_line(item.get("body"))
+    if body:
+        lines.append(f"{_BODY_INDENT}{body}")
+    return lines
+
+
+def format_notifications(
+    items: list[dict[str, Any]], *, time_zone: str | None, now: datetime
+) -> str:
+    """The inbox: UNREAD, then READ, each in the server's order (newest first).
+
+    Plain words and no colour, like every other line this CLI prints. Title and
+    body are the server's words as sent; nothing here builds a sentence.
+    """
+    unread = [i for i in items if i.get("read_at") is None]
+    read = [i for i in items if i.get("read_at") is not None]
+    lines: list[str] = []
+    if unread:
+        lines.append("UNREAD")
+        for item in unread:
+            lines += _notification_lines(item, time_zone, now)
+    else:
+        lines.append("Nothing new.")
+    if read:
+        lines += ["", "READ"]
+        for item in read:
+            lines += _notification_lines(item, time_zone, now)
+    return "\n".join(lines)
+
+
+def marked_read_line(marked: int) -> str:
+    """What ``--read-all`` did, counted by the server."""
+    if marked <= 0:
+        return "No unread notifications."
+    return f"Marked {marked} as read."
 
 
 def format_amount(

@@ -1,10 +1,12 @@
-"""Typer entry point: `costcompass mtd ...` and `costcompass auth ...`."""
+"""Typer entry point: `costcompass mtd ...`, `costcompass notifications` and
+`costcompass auth ...`."""
 
 from __future__ import annotations
 
 import json
 import sys
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 import typer
@@ -193,24 +195,39 @@ def _json_text(data: Any) -> str:
         ) from error
 
 
-def _with_notices(data: dict[str, Any], status: Any) -> dict[str, Any]:
-    """*data* plus the billing notices a script would otherwise never see."""
-    return {**data, "notices": render.billing_notices(status)}
+def _with_notices(
+    data: dict[str, Any], status: Any, unread: int | None
+) -> dict[str, Any]:
+    """*data* plus the billing notices and unread count a script would
+    otherwise never see. ``unread_notifications`` is None when the count
+    could not be read, so a script can tell "none" from "could not ask"."""
+    return {
+        **data,
+        "notices": render.billing_notices(status),
+        "unread_notifications": unread,
+    }
 
 
 def _emit(
-    as_json: bool, data: dict[str, Any], text: str, status: Any, note: str | None
+    as_json: bool,
+    data: dict[str, Any],
+    text: str,
+    status: Any,
+    note: str | None,
+    unread: int | None,
 ) -> None:
     """Print machine JSON or the human text, depending on ``--json``.
 
     ``note`` is an advisory line that goes to stderr, so ``costcompass mtd |
-    pbcopy`` still yields just the figure. Suppressed under ``--json``: a hint
-    on either stream would contaminate output something is parsing. Billing
-    notices reach a parser inside the document instead.
+    pbcopy`` still yields just the figure; the unread-notifications hint
+    follows it there. Suppressed under ``--json``: a hint on either stream
+    would contaminate output something is parsing. Billing notices and the
+    unread count reach a parser inside the document instead.
     """
-    typer.echo(_json_text(_with_notices(data, status)) if as_json else text)
-    if note and not as_json:
-        typer.echo(note, err=True)
+    typer.echo(_json_text(_with_notices(data, status, unread)) if as_json else text)
+    notes = "\n".join(n for n in (note, render.unread_note(unread)) if n)
+    if notes and not as_json:
+        typer.echo(notes, err=True)
 
 
 def _subscription_cards(breakdown: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -283,6 +300,20 @@ def _billing_status(client: api.Client) -> Any:
         return None
 
 
+def _unread_count(client: api.Client) -> int | None:
+    """``GET /notifications/count``, or None on any failure.
+
+    Advisory like the billing status: ``mtd`` must still print the figures
+    when the count cannot be read, including against a server with no inbox.
+    """
+    try:
+        reply = client.unread_notification_count()
+    except api.ApiError:
+        return None
+    count = reply.get("unread_count") if isinstance(reply, dict) else None
+    return count if type(count) is int else None
+
+
 def _fresh_billing_status(cfg: config.Config, key: str) -> Any:
     """``_billing_status`` for the refresh path, which holds no open client."""
     with api.Client(cfg.api_url, key) as client:
@@ -306,10 +337,14 @@ def _limit_cards(client: api.Client) -> list[Any] | None:
     return cards if isinstance(cards, list) else None
 
 
-def _fresh_after_refresh(cfg: config.Config, key: str) -> tuple[Any, list[Any] | None]:
-    """Billing status and limit cards for the refresh path, in one client."""
+def _fresh_after_refresh(
+    cfg: config.Config, key: str
+) -> tuple[Any, list[Any] | None, int | None]:
+    """Billing status, limit cards and unread count for the refresh path, in
+    one client. Read after the run, because a refresh is what raises a limit
+    or a needs-you item."""
     with api.Client(cfg.api_url, key) as client:
-        return _billing_status(client), _limit_cards(client)
+        return _billing_status(client), _limit_cards(client), _unread_count(client)
 
 
 def _paused_lines(exc: api.BillingPaused, status: Any) -> list[str]:
@@ -392,7 +427,7 @@ def mtd(
                 echo=(lambda *_: None) if as_json else typer.echo,
                 progress=progress,
             )
-            status, limit_cards = _fresh_after_refresh(cfg, key)
+            status, limit_cards, unread = _fresh_after_refresh(cfg, key)
             # Inside the same handler as the run itself: `_json_text` refuses a
             # document it cannot encode with an ApiError, and that belongs on
             # the same err/no-stdout path as a failed run.
@@ -400,10 +435,18 @@ def mtd(
                 payload = _refresh_payload(result)
                 if limit_cards is not None:
                     payload["limit_cards"] = limit_cards
-                typer.echo(_json_text(_with_notices(payload, status)))
+                typer.echo(_json_text(_with_notices(payload, status, unread)))
             else:
                 limits = render.limit_note({"limit_cards": limit_cards or []})
-                note = "\n".join(n for n in (render.billing_note(status), limits) if n)
+                note = "\n".join(
+                    n
+                    for n in (
+                        render.billing_note(status),
+                        limits,
+                        render.unread_note(unread),
+                    )
+                    if n
+                )
                 if note:
                     typer.echo(note, err=True)
         except api.BillingPaused as exc:
@@ -418,6 +461,7 @@ def mtd(
         with api.Client(cfg.api_url, key) as client:
             preferences = _reader_preferences(client)
             status = _billing_status(client)
+            unread = _unread_count(client)
             locale = render.locale_of(preferences)
             primary = render.primary_currency_of(preferences)
             if act.kind == "breakdown":
@@ -435,6 +479,7 @@ def mtd(
                     ),
                     status,
                     note,
+                    unread,
                 )
                 return
             if act.kind == "total":
@@ -447,6 +492,7 @@ def mtd(
                     ),
                     status,
                     render.spend_note(summary, status),
+                    unread,
                 )
                 return
 
@@ -464,6 +510,7 @@ def mtd(
                         ),
                         status,
                         render.spend_note(summary, status),
+                        unread,
                     )
                 else:
                     models = _models_for(client.breakdown(), provider_id)
@@ -487,6 +534,7 @@ def mtd(
                         ),
                         status,
                         render.spend_note(summary, status),
+                        unread,
                     )
                 return
 
@@ -515,9 +563,95 @@ def mtd(
             # withholds the notice on a selected subscription for the same
             # reason.
             _emit(
-                as_json, _card_payload(sub), text, status, render.billing_note(status)
+                as_json,
+                _card_payload(sub),
+                text,
+                status,
+                render.billing_note(status),
+                unread,
             )
     except (api.ApiError, services.ResolveError) as exc:
+        _fail_with(exc)
+
+
+#: ``POST /notifications/read`` takes at most this many ids per call
+#: (``MarkReadIn`` in the server's schemas/notifications.py).
+MARK_READ_BATCH = 200
+
+
+def _inbox_items(inbox: Any) -> list[dict[str, Any]]:
+    """The items of a ``GET /notifications`` reply; a reply with no item list
+    is an incompatible response rather than an empty inbox."""
+    items = inbox.get("items") if isinstance(inbox, dict) else None
+    if not isinstance(items, list):
+        raise api.ApiError(
+            "Incompatible API response: the notifications reply has no item "
+            "list. Update the CostCompass CLI/plugin and try again."
+        )
+    return [item for item in items if isinstance(item, dict)]
+
+
+def _mark_all_read(client: api.Client, unread: list[dict[str, Any]]) -> int:
+    """Mark read every unread item listed, by its id, and return how many the
+    server marked.
+
+    Sends exactly the ids just listed, never a blanket "everything": an id
+    names the version of the item it was listed at, so an item raised after
+    this listing stays unread (doc/design/notifications.md §5.3).
+    """
+    ids = [item["id"] for item in unread if isinstance(item.get("id"), str)]
+    marked = 0
+    for start in range(0, len(ids), MARK_READ_BATCH):
+        reply = client.mark_notifications_read(ids[start : start + MARK_READ_BATCH])
+        count = reply.get("marked") if isinstance(reply, dict) else None
+        marked += count if type(count) is int else 0
+    return marked
+
+
+def _format_inbox(client: api.Client, items: list[dict[str, Any]]) -> str:
+    """*items* as the inbox text, ages in the reader's saved zone."""
+    preferences = _reader_preferences(client)
+    return render.format_notifications(
+        items, time_zone=preferences.get("timezone"), now=datetime.now(timezone.utc)
+    )
+
+
+@app.command()
+def notifications(
+    read_all: bool = typer.Option(
+        False, "--read-all", help="Mark every unread notification read."
+    ),
+    as_json: bool = typer.Option(False, "--json", help="Emit machine-readable JSON."),
+) -> None:
+    """List your notifications, unread first, or mark them all read."""
+    cfg = config.load()
+    try:
+        key = cfg.require_key()
+    except config.ConfigError as exc:
+        _fail_with(exc)
+    try:
+        with api.Client(cfg.api_url, key) as client:
+            inbox = client.notifications()
+            items = _inbox_items(inbox)
+            if read_all:
+                # The web marks only what is on screen; a terminal has no
+                # screen until this prints, so the items marked are printed
+                # with the count and nothing is marked read unseen.
+                unread = [i for i in items if i.get("read_at") is None]
+                marked = _mark_all_read(client, unread)
+                if as_json:
+                    typer.echo(_json_text({"marked": marked, "items": unread}))
+                    return
+                if unread:
+                    typer.echo(_format_inbox(client, unread))
+                    typer.echo("")
+                typer.echo(render.marked_read_line(marked))
+                return
+            if as_json:
+                typer.echo(_json_text(inbox))
+                return
+            typer.echo(_format_inbox(client, items))
+    except api.ApiError as exc:
         _fail_with(exc)
 
 

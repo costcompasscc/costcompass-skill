@@ -211,6 +211,9 @@ def test_total_json(clean_env, monkeypatch):
         def preferences(self):
             return {}
 
+        def unread_notification_count(self):
+            return {"unread_count": 0}
+
         def billing_status(self):
 
             return {"access": {"state": "active"}, "notices": []}
@@ -222,7 +225,12 @@ def test_total_json(clean_env, monkeypatch):
     result = runner.invoke(main.app, ["mtd", "--json"])
     assert result.exit_code == 0
     data = json.loads(result.output)
-    assert data == {"mtd": {"USD": 7.0}, "forecast": {"USD": 9.0}, "notices": []}
+    assert data == {
+        "mtd": {"USD": 7.0},
+        "forecast": {"USD": 9.0},
+        "notices": [],
+        "unread_notifications": 0,
+    }
 
 
 def test_details_json(clean_env, monkeypatch):
@@ -240,6 +248,9 @@ def test_details_json(clean_env, monkeypatch):
 
         def preferences(self):
             return {}
+
+        def unread_notification_count(self):
+            return {"unread_count": 0}
 
         def billing_status(self):
 
@@ -297,6 +308,9 @@ class _FakeCardsClient:
 
     def preferences(self):
         return {}
+
+    def unread_notification_count(self):
+        return {"unread_count": 0}
 
     def billing_status(self):
 
@@ -433,7 +447,7 @@ def _fake_refresh(monkeypatch, limit_cards):
         lambda *a, **kw: orchestrator.RefreshResult(outcomes=[], mtd={"USD": 131.2}),
     )
     monkeypatch.setattr(
-        main, "_fresh_after_refresh", lambda cfg, key: (None, limit_cards)
+        main, "_fresh_after_refresh", lambda cfg, key: (None, limit_cards, None)
     )
 
 
@@ -706,6 +720,9 @@ class _StaleClient:
 
     def preferences(self):
         return {}
+
+    def unread_notification_count(self):
+        return {"unread_count": 0}
 
     def billing_status(self):
 

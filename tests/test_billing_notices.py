@@ -63,6 +63,9 @@ def _client_returning(status):
         def __exit__(self, *exc):
             return None
 
+        def unread_notification_count(self):
+            return {"unread_count": 0}
+
         def billing_status(self):
             if isinstance(status, Exception):
                 raise status
@@ -409,4 +412,4 @@ def test_the_status_read_gives_up_soon():
     http = httpx.Client(transport=httpx.MockTransport(handler), timeout=30.0)
     with api.Client("https://cc.example.test/api/v1", "sk-x", http=http) as client:
         assert main._billing_status(client) is None
-    assert seen["read"] == api.BILLING_STATUS_TIMEOUT_SECONDS < 30.0
+    assert seen["read"] == api.ADVISORY_READ_TIMEOUT_SECONDS < 30.0

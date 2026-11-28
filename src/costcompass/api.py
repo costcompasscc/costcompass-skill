@@ -150,8 +150,9 @@ class VaultRevisionConflict(ApiError):
         super().__init__(message, status=409)
 
 
-# Advisory: a figure waits on this read, and nothing is lost by giving up on it.
-BILLING_STATUS_TIMEOUT_SECONDS = 5.0
+# Advisory: a figure waits on these reads (billing status, the unread count), and
+# nothing is lost by giving up on them.
+ADVISORY_READ_TIMEOUT_SECONDS = 5.0
 
 
 class Client:
@@ -264,8 +265,26 @@ class Client:
     def billing_status(self) -> Any:
         """``GET /billing/status``: notices and access, worded by the server."""
         return self._json(
-            "GET", "/billing/status", timeout=BILLING_STATUS_TIMEOUT_SECONDS
+            "GET", "/billing/status", timeout=ADVISORY_READ_TIMEOUT_SECONDS
         )
+
+    def notifications(self) -> Any:
+        """``GET /notifications``: ``{unread_count, items}``, unread first, every
+        word written by the server."""
+        return self._json("GET", "/notifications")
+
+    def unread_notification_count(self) -> Any:
+        """``GET /notifications/count``: ``{unread_count}``, the cheap read ``mtd``
+        makes for its one-line hint."""
+        return self._json(
+            "GET", "/notifications/count", timeout=ADVISORY_READ_TIMEOUT_SECONDS
+        )
+
+    def mark_notifications_read(self, ids: list[str]) -> Any:
+        """``POST /notifications/read``: ``{marked}``. Marks exactly *ids*; each
+        names the version of the item it was listed at, so an item raised again
+        since stays unread."""
+        return self._json("POST", "/notifications/read", json={"ids": ids})
 
     def summary(self, provider: str | None = None) -> dict[str, Any]:
         params = {"provider": provider} if provider else None
