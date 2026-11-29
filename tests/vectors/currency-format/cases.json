@@ -215,8 +215,8 @@
       "locale": "fr-CH",
       "currency": "EUR",
       "amount": 1234.5,
-      "expected": "1\u202f234.50\u00a0\u20ac",
-      "why": "fr-CH writes decimals with '.' and groups with U+202F, unlike fr-FR on both counts."
+      "expected": "1\u0027234.50\u00a0\u20ac",
+      "why": "fr-CH writes decimals with '.' and groups with U+0027 (an ASCII apostrophe, not U+2019; U+202F before ICU 78.3), unlike fr-FR on both counts."
     },
     {
       "locale": "de-CH",

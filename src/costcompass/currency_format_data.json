@@ -1,7 +1,7 @@
 {
   "_provenance": {
     "generator": "scripts/lib/currency-format-table.mjs",
-    "icu": "78.2",
+    "icu": "78.3",
     "cldr": "48.0"
   },
   "locales": {
@@ -5722,7 +5722,7 @@
     "fr-CH": {
       "digits": "0123456789",
       "decimal": ".",
-      "group": " ",
+      "group": "'",
       "grouping": [
         3,
         3
