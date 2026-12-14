@@ -14,6 +14,7 @@
     "USD": 12.0
   },
   "newest_fetched_at": null,
+  "per_card_burn": [],
   "per_provider_burn": {},
   "previous_month": {
     "USD": 24.0

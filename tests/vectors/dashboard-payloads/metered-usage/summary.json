@@ -14,6 +14,22 @@
     "USD": 61.704
   },
   "newest_fetched_at": "2026-04-15T11:45:00Z",
+  "per_card_burn": [
+    {
+      "burn": {
+        "USD": 4.2643
+      },
+      "instance_key": "",
+      "provider_id": "anthropic"
+    },
+    {
+      "burn": {
+        "USD": 0.622
+      },
+      "instance_key": "",
+      "provider_id": "openai"
+    }
+  ],
   "per_provider_burn": {
     "anthropic": {
       "USD": 4.2643

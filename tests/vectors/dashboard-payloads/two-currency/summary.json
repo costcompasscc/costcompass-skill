@@ -17,6 +17,23 @@
     "USD": 67.74
   },
   "newest_fetched_at": "2026-04-15T11:45:00Z",
+  "per_card_burn": [
+    {
+      "burn": {
+        "LKR": 1714.2857,
+        "USD": 3.9629
+      },
+      "instance_key": "",
+      "provider_id": "anthropic"
+    },
+    {
+      "burn": {
+        "LKR": 214.2857
+      },
+      "instance_key": "",
+      "provider_id": "openai"
+    }
+  ],
   "per_provider_burn": {
     "anthropic": {
       "LKR": 1714.2857,

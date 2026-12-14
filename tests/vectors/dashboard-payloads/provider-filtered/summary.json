@@ -14,6 +14,7 @@
     "USD": 48.25
   },
   "newest_fetched_at": "2026-04-15T11:30:00Z",
+  "per_card_burn": null,
   "per_provider_burn": null,
   "previous_month": {
     "USD": 31.5

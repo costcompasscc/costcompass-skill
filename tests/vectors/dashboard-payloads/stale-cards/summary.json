@@ -14,6 +14,15 @@
     "USD": 8.75
   },
   "newest_fetched_at": "2026-04-15T11:00:00Z",
+  "per_card_burn": [
+    {
+      "burn": {
+        "USD": 0.3214
+      },
+      "instance_key": "",
+      "provider_id": "mock"
+    }
+  ],
   "per_provider_burn": {
     "mock": {
       "USD": 0.3214
