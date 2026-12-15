@@ -137,6 +137,44 @@ def is_ambiguous_failure(exc: ApiError) -> bool:
     return exc.status >= 500
 
 
+#: The typed code the App Server puts in a 409's body when a dashboard read
+#: names no project and the account has two or more
+#: (backend/app/services/projects.py, PROJECT_REQUIRED_CODE).
+PROJECT_REQUIRED_CODE = "project_required"
+
+
+class ProjectRequired(ApiError):
+    """A dashboard read named no project and the account has two or more.
+
+    This build sends a project on every dashboard read, so reaching this means
+    a read slipped through without one. Fixed text, never the body's message:
+    the body is read only for its ``code``, to tell this 409 from any other.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(
+            "This account has more than one project. Update CostCompass to use "
+            "projects.",
+            status=409,
+        )
+
+
+def _is_project_required(resp: httpx.Response) -> bool:
+    """Whether a 409 is the typed ``project_required`` refusal.
+
+    Reads exactly one field, ``detail.code``, and compares it to a constant.
+    Nothing from the body is kept or printed, so the never-echo-an-error-body
+    rule still holds: the 402 needs no body because ``/billing/status`` words
+    it, but no other read says why a dashboard call was refused.
+    """
+    try:
+        body = resp.json()
+    except ValueError:
+        return False
+    detail = body.get("detail") if isinstance(body, dict) else None
+    return isinstance(detail, dict) and detail.get("code") == PROJECT_REQUIRED_CODE
+
+
 class VaultRevisionConflict(ApiError):
     """``PUT /vault`` lost the server's compare-and-set on the revision.
 
@@ -148,6 +186,15 @@ class VaultRevisionConflict(ApiError):
 
     def __init__(self, message: str) -> None:
         super().__init__(message, status=409)
+
+
+def _scope_params(provider: str | None, project: str | None) -> dict[str, str] | None:
+    params = {
+        name: value
+        for name, value in (("provider", provider), ("project", project))
+        if value
+    }
+    return params or None
 
 
 # Advisory: a figure waits on these reads (billing status, the unread count), and
@@ -214,6 +261,8 @@ class Client:
             raise ApiError("Invalid or expired API key.", status=resp.status_code)
         if resp.status_code == 402:
             raise BillingPaused(self.base_url)
+        if resp.status_code == 409 and _is_project_required(resp):
+            raise ProjectRequired()
         if resp.status_code >= 400:
             # Never echo the response body: these endpoints (notably the
             # vault PUT) sit next to secret material, and an upstream error
@@ -286,12 +335,44 @@ class Client:
         since stays unread."""
         return self._json("POST", "/notifications/read", json={"ids": ids})
 
-    def summary(self, provider: str | None = None) -> dict[str, Any]:
-        params = {"provider": provider} if provider else None
-        return self._json("GET", "/dashboard/summary", params=params)
+    def summary(
+        self, provider: str | None = None, project: str | None = None
+    ) -> dict[str, Any]:
+        """``GET /dashboard/summary`` for one project (by id). ``project`` is
+        None only against a server that has no projects."""
+        return self._json(
+            "GET", "/dashboard/summary", params=_scope_params(provider, project)
+        )
 
-    def breakdown(self) -> list[dict[str, Any]]:
-        return self._json("GET", "/dashboard/breakdown")
+    def breakdown(self, project: str | None = None) -> list[dict[str, Any]]:
+        return self._json(
+            "GET", "/dashboard/breakdown", params=_scope_params(None, project)
+        )
+
+    def projects(self) -> list[dict[str, Any]] | None:
+        """``GET /projects``: every project in the user's order, each with its
+        month-to-date. None from a server that has no projects (404)."""
+        resp = self._request("GET", "/projects", none_on_404=True)
+        if resp is None:
+            return None
+        try:
+            return resp.json()
+        except ValueError as exc:
+            raise ApiError("GET /projects returned a non-JSON response") from exc
+
+    def limit_verdicts(self) -> dict[str, Any] | None:
+        """``GET /dashboard/limit-verdicts``: ``{limit_cards}`` for every card
+        near or over its limit, whatever its project, and no totals. None from
+        a server that has no such route (404)."""
+        resp = self._request("GET", "/dashboard/limit-verdicts", none_on_404=True)
+        if resp is None:
+            return None
+        try:
+            return resp.json()
+        except ValueError as exc:
+            raise ApiError(
+                "GET /dashboard/limit-verdicts returned a non-JSON response"
+            ) from exc
 
     def providers(self) -> list[dict[str, Any]]:
         return self._json("GET", "/providers")

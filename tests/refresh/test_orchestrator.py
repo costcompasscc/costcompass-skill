@@ -120,7 +120,7 @@ def test_flat_refresh_end_to_end():
     assert submitted["responses"][0]["body_b64"] == "Yg=="
     assert result.outcomes[0].state == "success"
     assert result.outcomes[0].events_ingested == 3
-    assert result.mtd == {"USD": 9.0}
+    assert result.scoped_provider is None
 
 
 def test_progress_ticker_emits_dots_and_trailing_newline():
@@ -1360,9 +1360,8 @@ def test_scoped_refresh_shows_label_and_scopes_summary():
 
     assert any("[Prod billing]" in ln for ln in lines)  # label shown
     assert all("card-uuid-1" not in ln for ln in lines)  # raw UUID hidden
-    assert seen["summary_provider"] == "google"  # MTD scoped to the service
     assert result.outcomes[0].instance_label == "Prod billing"
-    assert result.mtd == {"USD": 42.0}
+    assert result.scoped_provider == "google"  # main scopes the closing read
 
 
 def test_program_forward_cap_submits_synthetic_and_finalizes():

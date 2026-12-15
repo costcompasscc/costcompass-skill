@@ -31,7 +31,6 @@ from typing import Any, Self, TypeVar
 
 from .. import api, config, services
 from .. import vault as vault_mod
-from .. import render
 from ..render import safe_text
 from . import oauth, program, signers
 from .broker import (
@@ -369,14 +368,19 @@ class EntryOutcome:
 
 @dataclass
 class RefreshResult:
-    """Outcome of a whole refresh run: the per-entry results plus the closing
-    month-to-date (scoped to the refreshed service, else the whole account).
-    ``mtd`` is returned so a JSON caller need not re-fetch the summary. It is a
-    per-currency map: a service holding money in two denominations reports both,
-    and nothing is folded across them (design §4.4)."""
+    """Outcome of a whole refresh run: the per-entry results, and the provider
+    the run was scoped to (None for every card).
+
+    No closing figures. Which figures to show after a refresh depends on
+    projects, which is presentation, not relaying: the command layer reads
+    them after the run, and a failed read there does not fail a refresh that
+    already saved its data. The browser relay has no closing read. The macOS
+    relay still reads an unscoped summary in its orchestrator, which an
+    account with two or more projects refuses; moving that read out of it is
+    the macOS projects change, not this one."""
 
     outcomes: list[EntryOutcome]
-    mtd: dict[str, float]
+    scoped_provider: str | None = None
 
 
 def _resolve_credential(
@@ -1194,25 +1198,7 @@ def _run(
             note = f" — {safe_text(o.error_message)}" if o.error_message else ""
             echo(f"  {label}: {safe_text(o.state)}{suffix}{note}")
 
-        # Scope the closing MTD to the refreshed service, else the whole-account
-        # total — so ``mtd google refresh`` reports google's number, not the sum.
-        summary = client.summary(provider=scoped_provider)
-        mtd = api.required_totals(summary, "mtd")
-        # Preferences are display policy: a failed read must not fail a run that
-        # already succeeded, so it degrades to the product defaults.
-        try:
-            preferences = client.preferences()
-        except api.ApiError:
-            preferences = {}
-        echo(
-            "\nMonth-to-date: "
-            + render.format_amount(
-                {"mtd": mtd},
-                locale=render.locale_of(preferences),
-                primary_currency=render.primary_currency_of(preferences),
-            )
-        )
-        return RefreshResult(outcomes=outcomes, mtd=mtd)
+        return RefreshResult(outcomes=outcomes, scoped_provider=scoped_provider)
     finally:
         if owns_client:
             client.close()

@@ -153,7 +153,7 @@ def test_refresh_quiet_flag_accepted_and_suppresses_progress(clean_env, monkeypa
 
     def fake_run(cfg, key, service, password, *, progress=False, **kw):
         seen["progress"] = progress
-        return []
+        return orchestrator.RefreshResult(outcomes=[])
 
     monkeypatch.setattr(main.orchestrator, "run", fake_run)
     result = runner.invoke(main.app, ["mtd", "refresh", "--vault", "--quiet"])
@@ -218,7 +218,12 @@ def test_total_json(clean_env, monkeypatch):
 
             return {"access": {"state": "active"}, "notices": []}
 
-        def summary(self, provider=None):
+        def projects(self):
+            return [
+                {"id": "p-general", "name": "General", "is_default": True, "mtd": {}}
+            ]
+
+        def summary(self, provider=None, project=None):
             return {"mtd": {"USD": 7.0}, "forecast": {"USD": 9.0}}
 
     monkeypatch.setattr(main.api, "Client", FakeClient)
@@ -256,7 +261,12 @@ def test_details_json(clean_env, monkeypatch):
 
             return {"access": {"state": "active"}, "notices": []}
 
-        def summary(self, provider=None):
+        def projects(self):
+            return [
+                {"id": "p-general", "name": "General", "is_default": True, "mtd": {}}
+            ]
+
+        def summary(self, provider=None, project=None):
             return {
                 "mtd": {"USD": 5.0},
                 "burn_rate_7day": {"USD": 0.0},
@@ -271,10 +281,11 @@ def test_details_json(clean_env, monkeypatch):
                     "short_name": "Claude",
                     "display_name": "Anthropic (Claude)",
                     "enabled": True,
+                    "project_id": "p-general",
                 }
             ]
 
-        def breakdown(self):
+        def breakdown(self, project=None):
             return [
                 {
                     "provider_id": "anthropic",
@@ -316,7 +327,10 @@ class _FakeCardsClient:
 
         return {"access": {"state": "active"}, "notices": []}
 
-    def summary(self, provider=None):
+    def projects(self):
+        return [{"id": "p-general", "name": "General", "is_default": True, "mtd": {}}]
+
+    def summary(self, provider=None, project=None):
         # The breakdown payload has nowhere to carry scope-level facts, so the
         # human path reads freshness from here. Fresh, so these tests assert on
         # the card output alone.
@@ -329,10 +343,11 @@ class _FakeCardsClient:
                 "short_name": "Claude",
                 "display_name": "Anthropic",
                 "enabled": True,
+                "project_id": "p-general",
             }
         ]
 
-    def breakdown(self):
+    def breakdown(self, project=None):
         return [
             {
                 "provider_id": "anthropic",
@@ -418,11 +433,20 @@ def test_refresh_json_forces_quiet_and_emits_payload(clean_env, monkeypatch):
         return orchestrator.RefreshResult(
             outcomes=[
                 orchestrator.EntryOutcome("anthropic", "", "success", events_ingested=3)
-            ],
-            mtd={"USD": 131.01},
+            ]
         )
 
     monkeypatch.setattr(main.orchestrator, "run", fake_run)
+    monkeypatch.setattr(
+        main,
+        "_after_refresh",
+        lambda cfg, key, project, scoped: (
+            main.Closing({"mtd": {"USD": 131.01}}, ""),
+            None,
+            None,
+            None,
+        ),
+    )
     result = runner.invoke(main.app, ["mtd", "refresh", "--vault", "--json"])
     assert result.exit_code == 0
     assert seen["progress"] is False  # --json implies --quiet → no ticker
@@ -444,10 +468,17 @@ def _fake_refresh(monkeypatch, limit_cards):
     monkeypatch.setattr(
         main.orchestrator,
         "run",
-        lambda *a, **kw: orchestrator.RefreshResult(outcomes=[], mtd={"USD": 131.2}),
+        lambda *a, **kw: orchestrator.RefreshResult(outcomes=[]),
     )
     monkeypatch.setattr(
-        main, "_fresh_after_refresh", lambda cfg, key: (None, limit_cards, None)
+        main,
+        "_after_refresh",
+        lambda cfg, key, project, scoped: (
+            main.Closing({"mtd": {"USD": 131.2}}, "\nMonth-to-date: $131.20"),
+            None,
+            limit_cards,
+            None,
+        ),
     )
 
 
@@ -728,7 +759,13 @@ class _StaleClient:
 
         return {"access": {"state": "active"}, "notices": []}
 
-    def summary(self, provider=None):
+    def limit_verdicts(self):
+        return {"limit_cards": []}
+
+    def projects(self):
+        return [{"id": "p-general", "name": "General", "is_default": True, "mtd": {}}]
+
+    def summary(self, provider=None, project=None):
         return {
             "mtd": {"USD": 7.0},
             "burn_rate_7day": {"USD": 0.0},
@@ -756,10 +793,11 @@ class _StaleClient:
                 "short_name": "Claude",
                 "display_name": "Anthropic (Claude)",
                 "enabled": True,
+                "project_id": "p-general",
             }
         ]
 
-    def breakdown(self):
+    def breakdown(self, project=None):
         return [
             {
                 "provider_id": "anthropic",
@@ -821,7 +859,9 @@ def test_refresh_never_warns_about_stale_data(clean_env, monkeypatch):
     monkeypatch.setenv(config.ENV_API_KEY, "sk-x")
     monkeypatch.setattr(main, "_read_vault_password", lambda: "pw")
     monkeypatch.setattr(main.api, "Client", _StaleClient)
-    monkeypatch.setattr(main.orchestrator, "run", lambda *a, **k: [])
+    monkeypatch.setattr(
+        main.orchestrator, "run", lambda *a, **k: orchestrator.RefreshResult([])
+    )
     result = runner.invoke(main.app, ["mtd", "refresh", "--vault"])
     assert result.exit_code == 0
     assert "Not updated" not in result.stderr

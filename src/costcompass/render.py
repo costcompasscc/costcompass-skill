@@ -415,6 +415,33 @@ def format_amount(
     return f"{body}\n{note}" if note else body
 
 
+def format_projects(
+    projects: list[dict[str, Any]],
+    *,
+    locale: str = DEFAULT_LOCALE,
+    primary_currency: str | None = None,
+) -> str:
+    """One line per project: its month-to-date, then its name. No total line.
+
+    Each project's figure is its own, and adding them would count an "All
+    keys" card and its narrower cards twice when they sit in different
+    projects. A project holding two currencies shows both, joined, never
+    folded into one.
+    """
+    figures = []
+    for project in projects:
+        totals = required_totals(project, "mtd")
+        codes = ct.ordered(totals, primary_currency) or [primary_currency or "USD"]
+        figures.append(
+            " + ".join(money(ct.amount(totals, code), code, locale) for code in codes)
+        )
+    width = max((len(f) for f in figures), default=0)
+    return "\n".join(
+        f"  {figure:>{width}}  {safe_text(project.get('name') or '')}"
+        for figure, project in zip(figures, projects)
+    )
+
+
 def format_subscription(
     display_name: str,
     totals: dict[str, Any],

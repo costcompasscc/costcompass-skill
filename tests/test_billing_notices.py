@@ -74,7 +74,15 @@ def _client_returning(status):
         def preferences(self):
             return {}
 
-        def summary(self, provider=None):
+        def limit_verdicts(self):
+            return {"limit_cards": []}
+
+        def projects(self):
+            return [
+                {"id": "p-general", "name": "General", "is_default": True, "mtd": {}}
+            ]
+
+        def summary(self, provider=None, project=None):
             return {
                 "mtd": {"USD": 7.0},
                 "burn_rate_7day": {"USD": 0.0},
@@ -93,10 +101,11 @@ def _client_returning(status):
                     "short_name": "Claude",
                     "display_name": "Anthropic (Claude)",
                     "enabled": True,
+                    "project_id": "p-general",
                 }
             ]
 
-        def breakdown(self):
+        def breakdown(self, project=None):
             return [
                 {
                     "provider_id": "anthropic",
@@ -264,8 +273,7 @@ def test_json_says_null_when_the_status_is_unknown(keyed, monkeypatch, argv):
 
 def _fake_run(cfg, key, service, password, **kw):
     return orchestrator.RefreshResult(
-        outcomes=[orchestrator.EntryOutcome("anthropic", "", "success")],
-        mtd={"USD": 1.0},
+        outcomes=[orchestrator.EntryOutcome("anthropic", "", "success")]
     )
 
 

@@ -257,6 +257,10 @@ def _install(monkeypatch, *, count=None, inbox=None, marked=None, raw=None):
             body = inbox
         elif path.endswith("/dashboard/summary"):
             body = SUMMARY
+        elif path.endswith("/projects"):
+            body = [{"id": "p1", "name": "General", "is_default": True, "mtd": {}}]
+        elif path.endswith("/dashboard/limit-verdicts"):
+            body = {"limit_cards": []}
         elif path.endswith("/account/preferences"):
             body = {"timezone": "UTC"}
         elif path.endswith("/billing/status"):
@@ -329,7 +333,7 @@ def test_refresh_reads_the_count_after_the_run_and_hints(clean_env, monkeypatch)
 
     def run(*a, **kw):
         order.append("run")
-        return orchestrator.RefreshResult(outcomes=[], mtd={"USD": 1.0})
+        return orchestrator.RefreshResult(outcomes=[])
 
     monkeypatch.setattr(main, "_read_vault_password", lambda: "pw")
     monkeypatch.setattr(main.orchestrator, "run", run)

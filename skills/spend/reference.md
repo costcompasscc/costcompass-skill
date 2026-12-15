@@ -144,6 +144,25 @@ ${CLAUDE_PLUGIN_ROOT}/bin/costcompass mtd <service> --json          # one servic
 ${CLAUDE_PLUGIN_ROOT}/bin/costcompass mtd <service> details --json  # that service's totals + per-model breakout
 ```
 
+**Projects.** An account can split its cards into projects (e.g. "General",
+"Atlas"). Every figure belongs to one project and nothing adds them together.
+With only one project nothing changes. With two or more:
+
+- `mtd --json` returns `{"projects": [{id, name, is_default, mtd}], "limit_cards": [...]}`,
+  one entry per project, and no total. `limit_cards` covers every project.
+- `breakdown`, `<service>` and `<service> details` need `--project <name>`
+  (name matched ignoring case). Without it they exit 2 and list the project
+  names on stderr — rerun with the one the user means, or ask which.
+- `--project <name>` on any `mtd` command returns that project's usual shape.
+  A refresh still updates every card; `--project` picks the figures it ends
+  on, and `<service> refresh --project <name>` exits 1 when that service has
+  no card in the project.
+
+```bash
+${CLAUDE_PLUGIN_ROOT}/bin/costcompass mtd --project atlas --json
+${CLAUDE_PLUGIN_ROOT}/bin/costcompass mtd breakdown --project atlas --json
+```
+
 Chain the matching command after `auth status --json || true`, using the hot
 path's spend failure guard to preserve diagnostics and record a nonzero exit.
 Apply the failed-spend branch in `SKILL.md` before summarizing any output — so a service or
@@ -234,7 +253,10 @@ ${CLAUDE_PLUGIN_ROOT}/bin/costcompass mtd <service> refresh --vault --json # one
 `--vault` states the intent; the password is never taken from argv. If
 `ready.refresh` is false, don't run these — give the vault-password fix above.
 
-A refresh reports a per-provider outcome list plus the refreshed MTD; a card
+A refresh reports a per-provider outcome list plus the refreshed MTD (as
+`projects` when there are several and no `--project`). `mtd: null` with an
+`mtd_error` means the refresh itself worked but its closing figures couldn't be
+read — say so and offer to run `mtd`; a card
 shown as `skipped — no-days-need-fetching` is the normal 10-minute debounce, not
 an error. A card shown as `refreshing` is still being fetched on the server
 side when the refresh stopped waiting; its result lands on its own, so say it

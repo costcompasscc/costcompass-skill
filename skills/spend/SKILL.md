@@ -90,6 +90,11 @@ meanings. For a service or breakdown, chain the matching `mtd …` command after
   credits (`credits` says how much they paid). Add `forecast` (next month's
   projected spend, before credits) and `burn_rate_7day` (7-day daily burn,
   includes subscriptions, before credits) the same way when relevant.
+- **Projects.** When the document has `projects` instead of `mtd`, the account
+  has several projects: report each project's `mtd` on its own line, in the
+  order given, and **never add projects together** (one project can hold an
+  "All keys" card whose spend another project's cards also count). For one
+  project's detail, rerun with `--project <name>` (see the reference).
 - Report the **all-in card total** by default; only break out "subscription vs
   usage" when the user explicitly asks. (Full field meanings in the reference.)
 - Format money plainly (`$131.01`). Note "data as of …" when `newest_fetched_at` is set.

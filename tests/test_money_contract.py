@@ -171,13 +171,28 @@ def test_commands_fail_without_success_output(monkeypatch, as_json, surface):
     result = CliRunner().invoke(
         main.app, ["mtd", *args, *(["--json"] if as_json else [])]
     )
+    assert "Traceback" not in result.output
+    if surface == "refresh":
+        # The run saved its data; only the closing read was incompatible. The
+        # refresh decides the outcome (design, screen 9), so it succeeds and
+        # says why no figure follows, with no figure printed in its place.
+        assert any(path.endswith("/finalize") for path in requests)
+        assert result.exit_code == 0, result.output
+        if as_json:
+            document = json.loads(result.stdout)
+            assert document["mtd"] is None
+            reason = document["mtd_error"]
+        else:
+            assert "Month-to-date" not in result.stdout
+            assert "couldn't be loaded" in result.stderr
+            reason = result.stderr
+        assert field in reason
+        assert "Update the CostCompass CLI/plugin" in reason
+        return
     assert result.exit_code == 1, result.output
     assert result.stdout == ""
     assert field in result.stderr
     assert "Update the CostCompass CLI/plugin" in result.stderr
-    assert "Traceback" not in result.output
-    if surface == "refresh":
-        assert any(path.endswith("/finalize") for path in requests)
 
 
 @pytest.mark.parametrize("as_json", [False, True])
@@ -221,10 +236,21 @@ def _install_api(monkeypatch, summary, cards, *, raw=None):
                 return httpx.Response(200, content=body)
         if path.endswith("/dashboard/summary"):
             body = summary
+        elif path.endswith("/projects"):
+            body = [{"id": "p1", "name": "General", "is_default": True, "mtd": {}}]
+        elif path.endswith("/dashboard/limit-verdicts"):
+            body = {"limit_cards": []}
         elif path.endswith("/dashboard/breakdown"):
             body = cards
         elif path.endswith("/providers"):
-            body = [{"id": "example", "display_name": "Example", "enabled": True}]
+            body = [
+                {
+                    "id": "example",
+                    "display_name": "Example",
+                    "enabled": True,
+                    "project_id": "p1",
+                }
+            ]
         elif path.endswith("/account/preferences"):
             body = {"display_locale": None, "primary_currency": None}
         elif path.endswith("/billing/status"):
@@ -271,6 +297,7 @@ def test_refresh_json_preserves_float_output(monkeypatch, value):
     assert json.loads(result.stdout) == {
         "mtd": {"USD": float(value)},
         "providers": [],
+        "limit_cards": [],
         "notices": [],
         "unread_notifications": 0,
     }
@@ -414,8 +441,7 @@ def test_refresh_json_refuses_an_outcome_it_cannot_encode(monkeypatch):
                     state="success",
                     events_ingested=float("inf"),
                 )
-            ],
-            mtd={"USD": 1.0},
+            ]
         ),
     )
     result = CliRunner().invoke(main.app, ["mtd", "refresh", "--vault", "--json"])

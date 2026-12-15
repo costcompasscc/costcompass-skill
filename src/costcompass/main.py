@@ -13,6 +13,7 @@ import typer
 
 from . import DISTRIBUTION, api, build_id, config, render, secrets, services
 from . import currency_totals as ct
+from . import projects as projects_mod
 from . import vault as vault_mod
 from .refresh import orchestrator
 
@@ -321,30 +322,118 @@ def _fresh_billing_status(cfg: config.Config, key: str) -> Any:
 
 
 def _limit_cards(client: api.Client) -> list[Any] | None:
-    """The account's near- and over-limit cards after a refresh, or None.
+    """Every card near or over its limit, whatever its project, or None.
 
-    Advisory like the billing status: a run that already succeeded must not
-    fail because this read did. Account-wide rather than scoped to a refreshed
-    service, because the question it answers is "is anything near its limit
-    now", and the refresh orchestrator (a lockstep relay file) keeps its own
-    closing read to the figure it prints.
+    Advisory like the billing status: a figure must not fail because this read
+    did. Read from ``GET /dashboard/limit-verdicts``, which is account-wide
+    and carries no totals, so it can't add projects together. A server older
+    than that route has no projects either, so its one summary covers the
+    account.
     """
     try:
-        summary = client.summary()
+        reply = client.limit_verdicts()
+        if reply is None:
+            reply = client.summary()
     except api.ApiError:
         return None
-    cards = summary.get("limit_cards") if isinstance(summary, dict) else None
+    cards = reply.get("limit_cards") if isinstance(reply, dict) else None
     return cards if isinstance(cards, list) else None
 
 
-def _fresh_after_refresh(
-    cfg: config.Config, key: str
-) -> tuple[Any, list[Any] | None, int | None]:
-    """Billing status, limit cards and unread count for the refresh path, in
-    one client. Read after the run, because a refresh is what raises a limit
-    or a needs-you item."""
+@dataclass
+class Closing:
+    """A refresh's closing figures: the ``--json`` fields, the human text,
+    and, when they couldn't be read, the stderr note saying so (then the text
+    is empty and ``mtd`` is null)."""
+
+    data: dict[str, Any]
+    text: str
+    note: str | None = None
+
+
+def _closing_unavailable(exc: Exception) -> Closing:
+    """A refresh that saved its data and only failed to read its closing
+    figures. The refresh decides the outcome, so this is a note and exit 0,
+    not a failed run. The reason is this client's own message (an
+    incompatible response, a status), never a reply body."""
+    return Closing(
+        # The reason rides in the document too: a script reads only stdout,
+        # and the stderr note is withheld under --json.
+        {"mtd": None, "mtd_error": str(exc)},
+        "",
+        f"Refresh done, but its month-to-date figures couldn't be loaded: {exc} "
+        "Run: costcompass mtd",
+    )
+
+
+def _closing_figures(
+    client: api.Client,
+    project: str | None,
+    scoped_provider: str | None,
+    preferences: dict[str, Any],
+) -> Closing:
+    """The figures a refresh ends on, the same way ``mtd`` shows them: one
+    line per project, or one project (with ``--project``, or when the account
+    has only one).
+
+    A refresh of one service ends on that service's figure within the project,
+    and on the per-project list when there are several and none was picked.
+    """
+    locale = render.locale_of(preferences)
+    primary = render.primary_currency_of(preferences)
+    try:
+        scope = projects_mod.resolve(client, project)
+        if scope.listing is not None:
+            return Closing(
+                projects_mod.payload(scope.listing),
+                "\nMonth-to-date:\n"
+                + render.format_projects(
+                    scope.listing, locale=locale, primary_currency=primary
+                ),
+            )
+        summary = client.summary(provider=scoped_provider, project=scope.project_id)
+        mtd = api.required_totals(summary, "mtd")
+    except (api.ApiError, projects_mod.ProjectError) as exc:
+        return _closing_unavailable(exc)
+    return Closing(
+        {"mtd": mtd},
+        "\nMonth-to-date: "
+        + render.format_amount({"mtd": mtd}, locale=locale, primary_currency=primary),
+    )
+
+
+def _after_refresh(
+    cfg: config.Config, key: str, project: str | None, scoped_provider: str | None
+) -> tuple[Closing, Any, list[Any] | None, int | None]:
+    """Closing figures, billing status, limit cards and unread count for the
+    refresh path, in one client. Read after the run, because a refresh is what
+    moves the figures and raises a limit or a needs-you item."""
     with api.Client(cfg.api_url, key) as client:
-        return _billing_status(client), _limit_cards(client), _unread_count(client)
+        preferences = _reader_preferences(client)
+        return (
+            _closing_figures(client, project, scoped_provider, preferences),
+            _billing_status(client),
+            _limit_cards(client),
+            _unread_count(client),
+        )
+
+
+def _check_project(
+    cfg: config.Config, key: str, project: str | None, service: str | None
+) -> None:
+    """Refuse an unknown ``--project``, or a service that has no card in it,
+    before a refresh starts, not after.
+
+    The run itself still refreshes the service's cards in every project (a
+    refresh always brings every card up to date); ``--project`` picks the
+    figures it ends on, so a service that isn't in the project would end on a
+    quiet $0 for it instead of the "Unknown service" ``mtd`` gives."""
+    if project is None:
+        return
+    with api.Client(cfg.api_url, key) as client:
+        scope = projects_mod.resolve(client, project)
+        if service is not None:
+            services.resolve(service, projects_mod.cards_in(scope, client.providers()))
 
 
 def _paused_lines(exc: api.BillingPaused, status: Any) -> list[str]:
@@ -357,10 +446,14 @@ def _paused_lines(exc: api.BillingPaused, status: Any) -> list[str]:
     return lines or [str(exc)]
 
 
-def _refresh_payload(result: orchestrator.RefreshResult) -> dict[str, Any]:
-    """JSON shape for a refresh: the closing MTD plus a per-card outcome list."""
+def _refresh_payload(
+    result: orchestrator.RefreshResult, closing: Closing
+) -> dict[str, Any]:
+    """JSON shape for a refresh: the closing figures plus a per-card outcome
+    list. The figures follow ``mtd --json``: ``mtd`` for one project,
+    ``projects`` for several. ``mtd`` is null when they couldn't be read."""
     return {
-        "mtd": result.mtd,
+        **closing.data,
         "providers": [
             {
                 "provider_id": o.provider_id,
@@ -398,6 +491,12 @@ def mtd(
         "--json",
         help="Emit machine-readable JSON (implies --quiet).",
     ),
+    project: Optional[str] = typer.Option(
+        None,
+        "--project",
+        help="Show one project, by name (any case). Without it, an account with "
+        "several projects shows one line per project.",
+    ),
 ) -> None:
     """Show month-to-date spend, or refresh provider usage."""
     try:
@@ -419,6 +518,7 @@ def mtd(
         # Only tick on an interactive terminal — dots would pollute a pipe/file.
         progress = not quiet and sys.stdout.isatty()
         try:
+            _check_project(cfg, key, project, act.service)
             result = orchestrator.run(
                 cfg,
                 key,
@@ -427,20 +527,25 @@ def mtd(
                 echo=(lambda *_: None) if as_json else typer.echo,
                 progress=progress,
             )
-            status, limit_cards, unread = _fresh_after_refresh(cfg, key)
+            closing, status, limit_cards, unread = _after_refresh(
+                cfg, key, project, result.scoped_provider
+            )
             # Inside the same handler as the run itself: `_json_text` refuses a
             # document it cannot encode with an ApiError, and that belongs on
             # the same err/no-stdout path as a failed run.
             if as_json:
-                payload = _refresh_payload(result)
+                payload = _refresh_payload(result, closing)
                 if limit_cards is not None:
                     payload["limit_cards"] = limit_cards
                 typer.echo(_json_text(_with_notices(payload, status, unread)))
             else:
+                if closing.text:
+                    typer.echo(closing.text)
                 limits = render.limit_note({"limit_cards": limit_cards or []})
                 note = "\n".join(
                     n
                     for n in (
+                        closing.note,
                         render.billing_note(status),
                         limits,
                         render.unread_note(unread),
@@ -453,7 +558,12 @@ def mtd(
             _fail(
                 _paused_lines(exc, _fresh_billing_status(cfg, key)), EXIT_BILLING_PAUSED
             )
-        except (api.ApiError, services.ResolveError, orchestrator.RefreshError) as exc:
+        except (
+            api.ApiError,
+            services.ResolveError,
+            projects_mod.ProjectError,
+            orchestrator.RefreshError,
+        ) as exc:
             _fail_with(exc)
         return
 
@@ -464,13 +574,47 @@ def mtd(
             unread = _unread_count(client)
             locale = render.locale_of(preferences)
             primary = render.primary_currency_of(preferences)
+            scope = projects_mod.resolve(client, project)
+            if scope.listing is not None and act.kind == "total":
+                # Two or more projects and none picked: each project's own
+                # figure, never a total across them. Freshness is a fact about
+                # one project's cards, so there is no staleness line here;
+                # limits come from the account-wide read.
+                limit_cards = _limit_cards(client)
+                listing = projects_mod.payload(scope.listing)
+                if limit_cards is not None:
+                    listing["limit_cards"] = limit_cards
+                _emit(
+                    as_json,
+                    listing,
+                    render.format_projects(
+                        scope.listing, locale=locale, primary_currency=primary
+                    ),
+                    status,
+                    "\n".join(
+                        n
+                        for n in (
+                            render.billing_note(status),
+                            render.limit_note({"limit_cards": limit_cards or []}),
+                        )
+                        if n
+                    )
+                    or None,
+                    unread,
+                )
+                return
+            project_id = projects_mod.require_one(scope)
             if act.kind == "breakdown":
-                cards = client.breakdown()
+                cards = client.breakdown(project=project_id)
                 # The breakdown payload is a bare list with nowhere to carry
                 # scope-level facts, so the freshness of these figures comes
                 # from the summary. Human output only — the emitted JSON stays
                 # the card list it has always been.
-                note = None if as_json else render.spend_note(client.summary(), status)
+                note = (
+                    None
+                    if as_json
+                    else render.spend_note(client.summary(project=project_id), status)
+                )
                 _emit(
                     as_json,
                     _breakdown_payload(cards, primary),
@@ -483,7 +627,7 @@ def mtd(
                 )
                 return
             if act.kind == "total":
-                summary = client.summary()
+                summary = client.summary(project=project_id)
                 _emit(
                     as_json,
                     summary,
@@ -496,11 +640,11 @@ def mtd(
                 )
                 return
 
-            providers = client.providers()
+            providers = projects_mod.cards_in(scope, client.providers())
             prov = services.match(act.service, providers)
             if prov is not None:
                 provider_id = prov["id"]
-                summary = client.summary(provider=provider_id)
+                summary = client.summary(provider=provider_id, project=project_id)
                 if act.kind == "service":
                     _emit(
                         as_json,
@@ -513,7 +657,9 @@ def mtd(
                         unread,
                     )
                 else:
-                    models = _models_for(client.breakdown(), provider_id)
+                    models = _models_for(
+                        client.breakdown(project=project_id), provider_id
+                    )
                     label = prov.get("display_name") or provider_id
                     payload = {
                         "provider_id": provider_id,
@@ -540,7 +686,7 @@ def mtd(
 
             # Not a metered provider — fall back to a standalone subscription
             # card (e.g. Higgsfield), which lives only in the breakdown.
-            subs = _subscription_cards(client.breakdown())
+            subs = _subscription_cards(client.breakdown(project=project_id))
             sub = services.match(act.service, subs)
             if sub is None:
                 raise services.ResolveError(
@@ -570,7 +716,9 @@ def mtd(
                 render.billing_note(status),
                 unread,
             )
-    except (api.ApiError, services.ResolveError) as exc:
+    except projects_mod.ProjectChoiceNeeded as exc:
+        _fail(str(exc), 2)
+    except (api.ApiError, services.ResolveError, projects_mod.ProjectError) as exc:
         _fail_with(exc)
 
 

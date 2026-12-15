@@ -155,6 +155,7 @@ costcompass mtd claude           # MTD for one service
 costcompass mtd claude details   # that service's totals + per-model breakout
 costcompass mtd breakdown        # every card (providers + subscriptions) ranked, reconciling to the total
 costcompass mtd higgsfield       # a standalone subscription, addressed by name
+costcompass mtd --project atlas  # one project's month-to-date (name matched ignoring case)
 costcompass notifications        # your inbox: unread first, then read
 costcompass notifications --read-all   # mark every unread notification read
 costcompass --version            # version + the commit this build was made from
@@ -168,6 +169,15 @@ flat fee it shows just its amount, with no burn/forecast/per-model detail.
 `mtd breakdown` is the unified view — it lists providers _and_ subscriptions
 and its total matches `mtd`.
 
+**Projects.** Cards can be split into projects in the web app, and every total
+belongs to one project. With only one project, everything above prints exactly
+as before. With two or more, `costcompass mtd` prints one line per project and
+no total line, since adding projects together could count an "All keys" card
+twice. `--project <name>` scopes any `mtd` command to one project. A refresh
+still updates every card; `--project` picks the figures it ends on, and a
+service refresh refuses a service with no card in that project. `breakdown` and a service's figure need it, and exit 2 listing the
+project names without it.
+
 ### JSON output
 
 Add `--json` to any command for machine-readable output (it implies
@@ -179,6 +189,7 @@ costcompass mtd claude --json            # one service's summary
 costcompass mtd claude details --json    # { provider_id, display_name, summary, models }
 costcompass mtd breakdown --json         # { totals, cards: [ every provider + subscription ] }
 costcompass mtd refresh --vault --json   # { mtd, providers: [ per-card outcomes ] }
+costcompass mtd --json                   # with 2+ projects: { projects: [ { id, name, is_default, mtd } ], limit_cards }
 costcompass notifications --json         # { unread_count, items: [ the server's inbox ] }
 costcompass notifications --read-all --json   # { marked, items: [ the items it marked ] }
 ```
