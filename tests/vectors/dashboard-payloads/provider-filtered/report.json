@@ -1,142 +1,149 @@
 {
-  "balance_caveat": null,
-  "balance_stale_count": 0,
-  "balance_unavailable_count": 0,
-  "currencies": [
-    {
-      "balance_total": null,
-      "currency": "USD",
-      "slices": [
-        {
-          "amount": 48.25,
-          "balance_display": null,
-          "balance_status": null,
-          "color_index": 0,
-          "display_name": "Anthropic (Claude)",
-          "fraction": 0.7819590302087385,
-          "key": "provider:anthropic:",
-          "member_count": 1,
-          "percent_label": "78%",
-          "start_fraction": 0.0
-        },
-        {
-          "amount": 13.454,
-          "balance_display": null,
-          "balance_status": null,
-          "color_index": 1,
-          "display_name": "OpenAI",
-          "fraction": 0.2180409697912615,
-          "key": "provider:openai:",
-          "member_count": 1,
-          "percent_label": "22%",
-          "start_fraction": 0.7819590302087385
-        }
-      ],
-      "total": 61.704
-    }
-  ],
   "generated_label": "Apr 15, 2026, 12:00 PM UTC",
-  "no_activity": [],
-  "not_counted": [],
   "primary_currency": null,
-  "services": [
+  "project_note": null,
+  "sections": [
     {
-      "attention": null,
-      "balance_display": null,
-      "balance_status": null,
-      "breakdown_label": "Breakdown",
+      "balance_caveat": null,
+      "balance_stale_count": 0,
+      "balance_unavailable_count": 0,
       "currencies": [
         {
-          "amount": 48.25,
-          "color_index": 0,
+          "balance_total": null,
           "currency": "USD",
-          "fraction": 0.7819590302087385,
-          "percent_label": "78%"
+          "slices": [
+            {
+              "amount": 48.25,
+              "balance_display": null,
+              "balance_status": null,
+              "color_index": 0,
+              "display_name": "Anthropic (Claude)",
+              "fraction": 0.7819590302087385,
+              "key": "provider:anthropic:",
+              "member_count": 1,
+              "percent_label": "78%",
+              "start_fraction": 0.0
+            },
+            {
+              "amount": 13.454,
+              "balance_display": null,
+              "balance_status": null,
+              "color_index": 1,
+              "display_name": "OpenAI",
+              "fraction": 0.2180409697912615,
+              "key": "provider:openai:",
+              "member_count": 1,
+              "percent_label": "22%",
+              "start_fraction": 0.7819590302087385
+            }
+          ],
+          "total": 61.704
         }
       ],
-      "display_name": "Anthropic (Claude)",
-      "free_lines": [],
-      "key": "provider:anthropic:",
-      "limit": null,
-      "model_breakdown": [
+      "heading": null,
+      "no_activity": [],
+      "not_counted": [],
+      "project_id": "golden-default-project",
+      "services": [
         {
-          "amount": 41.0,
-          "currency": "USD",
-          "display_name": "Claude Opus 4",
-          "display_value": null,
-          "group": null,
-          "is_credit": false,
-          "model": "claude-opus-4",
-          "served_by_note": null,
-          "surface": "ai_usage",
-          "usage_display": null,
-          "value_tooltip": null
+          "attention": null,
+          "balance_display": null,
+          "balance_status": null,
+          "breakdown_label": "Breakdown",
+          "currencies": [
+            {
+              "amount": 48.25,
+              "color_index": 0,
+              "currency": "USD",
+              "fraction": 0.7819590302087385,
+              "percent_label": "78%"
+            }
+          ],
+          "display_name": "Anthropic (Claude)",
+          "free_lines": [],
+          "key": "provider:anthropic:",
+          "limit": null,
+          "model_breakdown": [
+            {
+              "amount": 41.0,
+              "currency": "USD",
+              "display_name": "Claude Opus 4",
+              "display_value": null,
+              "group": null,
+              "is_credit": false,
+              "model": "claude-opus-4",
+              "served_by_note": null,
+              "surface": "ai_usage",
+              "usage_display": null,
+              "value_tooltip": null
+            },
+            {
+              "amount": 7.25,
+              "currency": "USD",
+              "display_name": "Claude Sonnet 4",
+              "display_value": null,
+              "group": null,
+              "is_credit": false,
+              "model": "claude-sonnet-4",
+              "served_by_note": null,
+              "surface": "ai_usage",
+              "usage_display": null,
+              "value_tooltip": null
+            }
+          ]
         },
         {
-          "amount": 7.25,
-          "currency": "USD",
-          "display_name": "Claude Sonnet 4",
-          "display_value": null,
-          "group": null,
-          "is_credit": false,
-          "model": "claude-sonnet-4",
-          "served_by_note": null,
-          "surface": "ai_usage",
-          "usage_display": null,
-          "value_tooltip": null
-        }
-      ]
-    },
-    {
-      "attention": null,
-      "balance_display": null,
-      "balance_status": null,
-      "breakdown_label": "Breakdown",
-      "currencies": [
-        {
-          "amount": 13.454,
-          "color_index": 1,
-          "currency": "USD",
-          "fraction": 0.2180409697912615,
-          "percent_label": "22%"
+          "attention": null,
+          "balance_display": null,
+          "balance_status": null,
+          "breakdown_label": "Breakdown",
+          "currencies": [
+            {
+              "amount": 13.454,
+              "color_index": 1,
+              "currency": "USD",
+              "fraction": 0.2180409697912615,
+              "percent_label": "22%"
+            }
+          ],
+          "display_name": "OpenAI",
+          "free_lines": [],
+          "key": "provider:openai:",
+          "limit": null,
+          "model_breakdown": [
+            {
+              "amount": 13.45,
+              "currency": "USD",
+              "display_name": "GPT-4o",
+              "display_value": null,
+              "group": null,
+              "is_credit": false,
+              "model": "gpt-4o",
+              "served_by_note": null,
+              "surface": null,
+              "usage_display": null,
+              "value_tooltip": null
+            },
+            {
+              "amount": 0.004,
+              "currency": "USD",
+              "display_name": "GPT-4o mini",
+              "display_value": null,
+              "group": null,
+              "is_credit": false,
+              "model": "gpt-4o-mini",
+              "served_by_note": null,
+              "surface": null,
+              "usage_display": null,
+              "value_tooltip": null
+            }
+          ]
         }
       ],
-      "display_name": "OpenAI",
-      "free_lines": [],
-      "key": "provider:openai:",
-      "limit": null,
-      "model_breakdown": [
-        {
-          "amount": 13.45,
-          "currency": "USD",
-          "display_name": "GPT-4o",
-          "display_value": null,
-          "group": null,
-          "is_credit": false,
-          "model": "gpt-4o",
-          "served_by_note": null,
-          "surface": null,
-          "usage_display": null,
-          "value_tooltip": null
-        },
-        {
-          "amount": 0.004,
-          "currency": "USD",
-          "display_name": "GPT-4o mini",
-          "display_value": null,
-          "group": null,
-          "is_credit": false,
-          "model": "gpt-4o-mini",
-          "served_by_note": null,
-          "surface": null,
-          "usage_display": null,
-          "value_tooltip": null
-        }
-      ]
+      "spend_gap_caveat": null,
+      "spend_gap_count": 0
     }
   ],
-  "spend_gap_caveat": null,
-  "spend_gap_count": 0,
   "window_end": "2026-05-01",
   "window_start": "2026-04-01"
 }

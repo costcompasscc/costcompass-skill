@@ -1,22 +1,29 @@
 {
-  "balance_caveat": null,
-  "balance_stale_count": 0,
-  "balance_unavailable_count": 0,
-  "currencies": [
+  "generated_label": "Apr 15, 2026, 12:00 PM UTC",
+  "primary_currency": null,
+  "project_note": null,
+  "sections": [
     {
-      "balance_total": null,
-      "currency": "USD",
-      "slices": [],
-      "total": 0.0
+      "balance_caveat": null,
+      "balance_stale_count": 0,
+      "balance_unavailable_count": 0,
+      "currencies": [
+        {
+          "balance_total": null,
+          "currency": "USD",
+          "slices": [],
+          "total": 0.0
+        }
+      ],
+      "heading": null,
+      "no_activity": [],
+      "not_counted": [],
+      "project_id": "golden-default-project",
+      "services": [],
+      "spend_gap_caveat": null,
+      "spend_gap_count": 0
     }
   ],
-  "generated_label": "Apr 15, 2026, 12:00 PM UTC",
-  "no_activity": [],
-  "not_counted": [],
-  "primary_currency": null,
-  "services": [],
-  "spend_gap_caveat": null,
-  "spend_gap_count": 0,
   "window_end": "2026-05-01",
   "window_start": "2026-04-01"
 }

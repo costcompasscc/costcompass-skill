@@ -1,124 +1,131 @@
 {
-  "balance_caveat": null,
-  "balance_stale_count": 0,
-  "balance_unavailable_count": 0,
-  "currencies": [
+  "generated_label": "Apr 15, 2026, 12:00 PM UTC",
+  "primary_currency": null,
+  "project_note": null,
+  "sections": [
     {
-      "balance_total": null,
-      "currency": "USD",
-      "slices": [
+      "balance_caveat": null,
+      "balance_stale_count": 0,
+      "balance_unavailable_count": 0,
+      "currencies": [
         {
-          "amount": 6.5,
+          "balance_total": null,
+          "currency": "USD",
+          "slices": [
+            {
+              "amount": 6.5,
+              "balance_display": null,
+              "balance_status": null,
+              "color_index": 0,
+              "display_name": "OpenAI",
+              "fraction": 0.7428571428571429,
+              "key": "provider:openai:",
+              "member_count": 1,
+              "percent_label": "74%",
+              "start_fraction": 0.0
+            },
+            {
+              "amount": 2.25,
+              "balance_display": null,
+              "balance_status": null,
+              "color_index": 1,
+              "display_name": "Mock Provider",
+              "fraction": 0.2571428571428571,
+              "key": "provider:mock:",
+              "member_count": 1,
+              "percent_label": "26%",
+              "start_fraction": 0.7428571428571429
+            }
+          ],
+          "total": 8.75
+        }
+      ],
+      "heading": null,
+      "no_activity": [
+        {
+          "balance_status": null,
+          "display_name": "Anthropic (Claude)"
+        }
+      ],
+      "not_counted": [],
+      "project_id": "golden-default-project",
+      "services": [
+        {
+          "attention": {
+            "kind": "stale",
+            "message": "Updated 40 days ago"
+          },
           "balance_display": null,
           "balance_status": null,
-          "color_index": 0,
+          "breakdown_label": "Breakdown",
+          "currencies": [
+            {
+              "amount": 6.5,
+              "color_index": 0,
+              "currency": "USD",
+              "fraction": 0.7428571428571429,
+              "percent_label": "74%"
+            }
+          ],
           "display_name": "OpenAI",
-          "fraction": 0.7428571428571429,
+          "free_lines": [],
           "key": "provider:openai:",
-          "member_count": 1,
-          "percent_label": "74%",
-          "start_fraction": 0.0
+          "limit": null,
+          "model_breakdown": [
+            {
+              "amount": 6.5,
+              "currency": "USD",
+              "display_name": "GPT-4o",
+              "display_value": null,
+              "group": null,
+              "is_credit": false,
+              "model": "gpt-4o",
+              "served_by_note": null,
+              "surface": null,
+              "usage_display": null,
+              "value_tooltip": null
+            }
+          ]
         },
         {
-          "amount": 2.25,
+          "attention": null,
           "balance_display": null,
           "balance_status": null,
-          "color_index": 1,
+          "breakdown_label": "Breakdown",
+          "currencies": [
+            {
+              "amount": 2.25,
+              "color_index": 1,
+              "currency": "USD",
+              "fraction": 0.2571428571428571,
+              "percent_label": "26%"
+            }
+          ],
           "display_name": "Mock Provider",
-          "fraction": 0.2571428571428571,
+          "free_lines": [],
           "key": "provider:mock:",
-          "member_count": 1,
-          "percent_label": "26%",
-          "start_fraction": 0.7428571428571429
+          "limit": null,
+          "model_breakdown": [
+            {
+              "amount": 2.25,
+              "currency": "USD",
+              "display_name": "mock-large",
+              "display_value": null,
+              "group": null,
+              "is_credit": false,
+              "model": "mock-large",
+              "served_by_note": null,
+              "surface": null,
+              "usage_display": null,
+              "value_tooltip": null
+            }
+          ]
         }
       ],
-      "total": 8.75
+      "spend_gap_caveat": null,
+      "spend_gap_count": 0
     }
   ],
-  "generated_label": "Apr 15, 2026, 12:00 PM UTC",
-  "no_activity": [
-    {
-      "balance_status": null,
-      "display_name": "Anthropic (Claude)"
-    }
-  ],
-  "not_counted": [],
-  "primary_currency": null,
-  "services": [
-    {
-      "attention": {
-        "kind": "stale",
-        "message": "Updated 40 days ago"
-      },
-      "balance_display": null,
-      "balance_status": null,
-      "breakdown_label": "Breakdown",
-      "currencies": [
-        {
-          "amount": 6.5,
-          "color_index": 0,
-          "currency": "USD",
-          "fraction": 0.7428571428571429,
-          "percent_label": "74%"
-        }
-      ],
-      "display_name": "OpenAI",
-      "free_lines": [],
-      "key": "provider:openai:",
-      "limit": null,
-      "model_breakdown": [
-        {
-          "amount": 6.5,
-          "currency": "USD",
-          "display_name": "GPT-4o",
-          "display_value": null,
-          "group": null,
-          "is_credit": false,
-          "model": "gpt-4o",
-          "served_by_note": null,
-          "surface": null,
-          "usage_display": null,
-          "value_tooltip": null
-        }
-      ]
-    },
-    {
-      "attention": null,
-      "balance_display": null,
-      "balance_status": null,
-      "breakdown_label": "Breakdown",
-      "currencies": [
-        {
-          "amount": 2.25,
-          "color_index": 1,
-          "currency": "USD",
-          "fraction": 0.2571428571428571,
-          "percent_label": "26%"
-        }
-      ],
-      "display_name": "Mock Provider",
-      "free_lines": [],
-      "key": "provider:mock:",
-      "limit": null,
-      "model_breakdown": [
-        {
-          "amount": 2.25,
-          "currency": "USD",
-          "display_name": "mock-large",
-          "display_value": null,
-          "group": null,
-          "is_credit": false,
-          "model": "mock-large",
-          "served_by_note": null,
-          "surface": null,
-          "usage_display": null,
-          "value_tooltip": null
-        }
-      ]
-    }
-  ],
-  "spend_gap_caveat": null,
-  "spend_gap_count": 0,
   "window_end": "2026-05-01",
   "window_start": "2026-04-01"
 }

@@ -1,56 +1,63 @@
 {
-  "balance_caveat": null,
-  "balance_stale_count": 0,
-  "balance_unavailable_count": 0,
-  "currencies": [
-    {
-      "balance_total": null,
-      "currency": "USD",
-      "slices": [
-        {
-          "amount": 12.0,
-          "balance_display": null,
-          "balance_status": null,
-          "color_index": 0,
-          "display_name": "Design tool",
-          "fraction": 1.0,
-          "key": "subscription:sub-golden-standalone-0001",
-          "member_count": 1,
-          "percent_label": "100%",
-          "start_fraction": 0.0
-        }
-      ],
-      "total": 12.0
-    }
-  ],
   "generated_label": "Apr 15, 2026, 12:00 PM UTC",
-  "no_activity": [],
-  "not_counted": [],
   "primary_currency": null,
-  "services": [
+  "project_note": null,
+  "sections": [
     {
-      "attention": null,
-      "balance_display": null,
-      "balance_status": null,
-      "breakdown_label": "Breakdown",
+      "balance_caveat": null,
+      "balance_stale_count": 0,
+      "balance_unavailable_count": 0,
       "currencies": [
         {
-          "amount": 12.0,
-          "color_index": 0,
+          "balance_total": null,
           "currency": "USD",
-          "fraction": 1.0,
-          "percent_label": "100%"
+          "slices": [
+            {
+              "amount": 12.0,
+              "balance_display": null,
+              "balance_status": null,
+              "color_index": 0,
+              "display_name": "Design tool",
+              "fraction": 1.0,
+              "key": "subscription:sub-golden-standalone-0001",
+              "member_count": 1,
+              "percent_label": "100%",
+              "start_fraction": 0.0
+            }
+          ],
+          "total": 12.0
         }
       ],
-      "display_name": "Design tool",
-      "free_lines": [],
-      "key": "subscription:sub-golden-standalone-0001",
-      "limit": null,
-      "model_breakdown": []
+      "heading": null,
+      "no_activity": [],
+      "not_counted": [],
+      "project_id": "golden-default-project",
+      "services": [
+        {
+          "attention": null,
+          "balance_display": null,
+          "balance_status": null,
+          "breakdown_label": "Breakdown",
+          "currencies": [
+            {
+              "amount": 12.0,
+              "color_index": 0,
+              "currency": "USD",
+              "fraction": 1.0,
+              "percent_label": "100%"
+            }
+          ],
+          "display_name": "Design tool",
+          "free_lines": [],
+          "key": "subscription:sub-golden-standalone-0001",
+          "limit": null,
+          "model_breakdown": []
+        }
+      ],
+      "spend_gap_caveat": null,
+      "spend_gap_count": 0
     }
   ],
-  "spend_gap_caveat": null,
-  "spend_gap_count": 0,
   "window_end": "2026-05-01",
   "window_start": "2026-04-01"
 }
