@@ -3895,6 +3895,800 @@
           }
         ]
       }
+    },
+    {
+      "name": "for-each-item-field-plucks-objects",
+      "auth_headers": {
+        "X-Auth": "a"
+      },
+      "signing_token": "tok",
+      "program": {
+        "purpose": "invoice_list",
+        "bindings": {},
+        "steps": [
+          {
+            "kind": "request",
+            "request": {
+              "host": "api",
+              "path": "/v2/customers/my/invoices",
+              "method": "GET",
+              "query": {
+                "per_page": "3"
+              },
+              "headers": {},
+              "body": null,
+              "purpose": "invoice_list"
+            },
+            "extract": [
+              {
+                "path": "invoices",
+                "as_binding": "invoices",
+                "coerce": "string_list",
+                "item_field": "invoice_uuid"
+              }
+            ],
+            "stop_on_status_gte": 400
+          },
+          {
+            "kind": "for_each",
+            "over": "invoices",
+            "as_binding": "inv",
+            "steps": [
+              {
+                "kind": "request",
+                "request": {
+                  "host": "api",
+                  "path": "/v2/customers/my/invoices/{inv}",
+                  "method": "GET",
+                  "query": {
+                    "per_page": "200"
+                  },
+                  "headers": {},
+                  "body": null,
+                  "purpose": "invoice_items"
+                },
+                "extract": [],
+                "stop_on_status_gte": 400
+              }
+            ],
+            "max_items": 50
+          }
+        ]
+      },
+      "broker_script": [
+        {
+          "status": 200,
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body_b64": "eyJpbnZvaWNlcyI6W3siaW52b2ljZV91dWlkIjoidS0xIiwiYW1vdW50IjoiMS4wMCJ9LHsiaW52b2ljZV91dWlkIjoidS0yIn1dLCJtZXRhIjp7InRvdGFsIjoyfX0=",
+          "signature": "s"
+        },
+        {
+          "status": 200,
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body_b64": "eyJpbnZvaWNlX2l0ZW1zIjpbXX0=",
+          "signature": "s"
+        },
+        {
+          "status": 200,
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body_b64": "eyJpbnZvaWNlX2l0ZW1zIjpbXX0=",
+          "signature": "s"
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "method": "GET",
+            "host": "api",
+            "path": "/v2/customers/my/invoices",
+            "query": "per_page=3",
+            "headers": {
+              "X-Auth": "a"
+            },
+            "body": null,
+            "signing_token": "tok",
+            "req_sig": null
+          },
+          {
+            "method": "GET",
+            "host": "api",
+            "path": "/v2/customers/my/invoices/u-1",
+            "query": "per_page=200",
+            "headers": {
+              "X-Auth": "a"
+            },
+            "body": null,
+            "signing_token": "tok",
+            "req_sig": null
+          },
+          {
+            "method": "GET",
+            "host": "api",
+            "path": "/v2/customers/my/invoices/u-2",
+            "query": "per_page=200",
+            "headers": {
+              "X-Auth": "a"
+            },
+            "body": null,
+            "signing_token": "tok",
+            "req_sig": null
+          }
+        ],
+        "responses": [
+          {
+            "kind": "relayed",
+            "status": 200,
+            "request_url": "https://api/v2/customers/my/invoices?per_page=3",
+            "request_purpose": "invoice_list",
+            "body_b64": "eyJpbnZvaWNlcyI6W3siaW52b2ljZV91dWlkIjoidS0xIiwiYW1vdW50IjoiMS4wMCJ9LHsiaW52b2ljZV91dWlkIjoidS0yIn1dLCJtZXRhIjp7InRvdGFsIjoyfX0=",
+            "signature": "s",
+            "headers": {
+              "content-type": "application/json"
+            },
+            "synthetic": false
+          },
+          {
+            "kind": "relayed",
+            "status": 200,
+            "request_url": "https://api/v2/customers/my/invoices/u-1?per_page=200",
+            "request_purpose": "invoice_items",
+            "body_b64": "eyJpbnZvaWNlX2l0ZW1zIjpbXX0=",
+            "signature": "s",
+            "headers": {
+              "content-type": "application/json"
+            },
+            "synthetic": false
+          },
+          {
+            "kind": "relayed",
+            "status": 200,
+            "request_url": "https://api/v2/customers/my/invoices/u-2?per_page=200",
+            "request_purpose": "invoice_items",
+            "body_b64": "eyJpbnZvaWNlX2l0ZW1zIjpbXX0=",
+            "signature": "s",
+            "headers": {
+              "content-type": "application/json"
+            },
+            "synthetic": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "for-each-item-field-absent-array-is-empty",
+      "auth_headers": {
+        "X-Auth": "a"
+      },
+      "signing_token": "tok",
+      "program": {
+        "purpose": "invoice_list",
+        "bindings": {},
+        "steps": [
+          {
+            "kind": "request",
+            "request": {
+              "host": "api",
+              "path": "/v2/customers/my/invoices",
+              "method": "GET",
+              "query": {
+                "per_page": "3"
+              },
+              "headers": {},
+              "body": null,
+              "purpose": "invoice_list"
+            },
+            "extract": [
+              {
+                "path": "invoices",
+                "as_binding": "invoices",
+                "coerce": "string_list",
+                "item_field": "invoice_uuid"
+              }
+            ],
+            "stop_on_status_gte": 400
+          },
+          {
+            "kind": "for_each",
+            "over": "invoices",
+            "as_binding": "inv",
+            "steps": [
+              {
+                "kind": "request",
+                "request": {
+                  "host": "api",
+                  "path": "/v2/customers/my/invoices/{inv}",
+                  "method": "GET",
+                  "query": {
+                    "per_page": "200"
+                  },
+                  "headers": {},
+                  "body": null,
+                  "purpose": "invoice_items"
+                },
+                "extract": [],
+                "stop_on_status_gte": 400
+              }
+            ],
+            "max_items": 50
+          }
+        ]
+      },
+      "broker_script": [
+        {
+          "status": 200,
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body_b64": "eyJtZXRhIjp7InRvdGFsIjowfX0=",
+          "signature": "s"
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "method": "GET",
+            "host": "api",
+            "path": "/v2/customers/my/invoices",
+            "query": "per_page=3",
+            "headers": {
+              "X-Auth": "a"
+            },
+            "body": null,
+            "signing_token": "tok",
+            "req_sig": null
+          }
+        ],
+        "responses": [
+          {
+            "kind": "relayed",
+            "status": 200,
+            "request_url": "https://api/v2/customers/my/invoices?per_page=3",
+            "request_purpose": "invoice_list",
+            "body_b64": "eyJtZXRhIjp7InRvdGFsIjowfX0=",
+            "signature": "s",
+            "headers": {
+              "content-type": "application/json"
+            },
+            "synthetic": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "for-each-item-field-non-object-refused",
+      "auth_headers": {
+        "X-Auth": "a"
+      },
+      "signing_token": "tok",
+      "program": {
+        "purpose": "invoice_list",
+        "bindings": {},
+        "steps": [
+          {
+            "kind": "request",
+            "request": {
+              "host": "api",
+              "path": "/v2/customers/my/invoices",
+              "method": "GET",
+              "query": {
+                "per_page": "3"
+              },
+              "headers": {},
+              "body": null,
+              "purpose": "invoice_list"
+            },
+            "extract": [
+              {
+                "path": "invoices",
+                "as_binding": "invoices",
+                "coerce": "string_list",
+                "item_field": "invoice_uuid"
+              }
+            ],
+            "stop_on_status_gte": 400
+          },
+          {
+            "kind": "for_each",
+            "over": "invoices",
+            "as_binding": "inv",
+            "steps": [
+              {
+                "kind": "request",
+                "request": {
+                  "host": "api",
+                  "path": "/v2/customers/my/invoices/{inv}",
+                  "method": "GET",
+                  "query": {
+                    "per_page": "200"
+                  },
+                  "headers": {},
+                  "body": null,
+                  "purpose": "invoice_items"
+                },
+                "extract": [],
+                "stop_on_status_gte": 400
+              }
+            ],
+            "max_items": 50
+          }
+        ]
+      },
+      "broker_script": [
+        {
+          "status": 200,
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body_b64": "eyJpbnZvaWNlcyI6WyJ1LTEiXX0=",
+          "signature": "s"
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "method": "GET",
+            "host": "api",
+            "path": "/v2/customers/my/invoices",
+            "query": "per_page=3",
+            "headers": {
+              "X-Auth": "a"
+            },
+            "body": null,
+            "signing_token": "tok",
+            "req_sig": null
+          }
+        ],
+        "responses": [
+          {
+            "kind": "relayed",
+            "status": 200,
+            "request_url": "https://api/v2/customers/my/invoices?per_page=3",
+            "request_purpose": "invoice_list",
+            "body_b64": "eyJpbnZvaWNlcyI6WyJ1LTEiXX0=",
+            "signature": "s",
+            "headers": {
+              "content-type": "application/json"
+            },
+            "synthetic": false
+          },
+          {
+            "kind": "provider_error",
+            "status": 502,
+            "error": "extract: list is not an array of safe path values",
+            "synthetic": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "for-each-item-field-array-element-refused",
+      "auth_headers": {
+        "X-Auth": "a"
+      },
+      "signing_token": "tok",
+      "program": {
+        "purpose": "invoice_list",
+        "bindings": {},
+        "steps": [
+          {
+            "kind": "request",
+            "request": {
+              "host": "api",
+              "path": "/v2/customers/my/invoices",
+              "method": "GET",
+              "query": {
+                "per_page": "3"
+              },
+              "headers": {},
+              "body": null,
+              "purpose": "invoice_list"
+            },
+            "extract": [
+              {
+                "path": "invoices",
+                "as_binding": "invoices",
+                "coerce": "string_list",
+                "item_field": "invoice_uuid"
+              }
+            ],
+            "stop_on_status_gte": 400
+          },
+          {
+            "kind": "for_each",
+            "over": "invoices",
+            "as_binding": "inv",
+            "steps": [
+              {
+                "kind": "request",
+                "request": {
+                  "host": "api",
+                  "path": "/v2/customers/my/invoices/{inv}",
+                  "method": "GET",
+                  "query": {
+                    "per_page": "200"
+                  },
+                  "headers": {},
+                  "body": null,
+                  "purpose": "invoice_items"
+                },
+                "extract": [],
+                "stop_on_status_gte": 400
+              }
+            ],
+            "max_items": 50
+          }
+        ]
+      },
+      "broker_script": [
+        {
+          "status": 200,
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body_b64": "eyJpbnZvaWNlcyI6W1sidS0xIl1dfQ==",
+          "signature": "s"
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "method": "GET",
+            "host": "api",
+            "path": "/v2/customers/my/invoices",
+            "query": "per_page=3",
+            "headers": {
+              "X-Auth": "a"
+            },
+            "body": null,
+            "signing_token": "tok",
+            "req_sig": null
+          }
+        ],
+        "responses": [
+          {
+            "kind": "relayed",
+            "status": 200,
+            "request_url": "https://api/v2/customers/my/invoices?per_page=3",
+            "request_purpose": "invoice_list",
+            "body_b64": "eyJpbnZvaWNlcyI6W1sidS0xIl1dfQ==",
+            "signature": "s",
+            "headers": {
+              "content-type": "application/json"
+            },
+            "synthetic": false
+          },
+          {
+            "kind": "provider_error",
+            "status": 502,
+            "error": "extract: list is not an array of safe path values",
+            "synthetic": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "for-each-item-field-missing-field-refused",
+      "auth_headers": {
+        "X-Auth": "a"
+      },
+      "signing_token": "tok",
+      "program": {
+        "purpose": "invoice_list",
+        "bindings": {},
+        "steps": [
+          {
+            "kind": "request",
+            "request": {
+              "host": "api",
+              "path": "/v2/customers/my/invoices",
+              "method": "GET",
+              "query": {
+                "per_page": "3"
+              },
+              "headers": {},
+              "body": null,
+              "purpose": "invoice_list"
+            },
+            "extract": [
+              {
+                "path": "invoices",
+                "as_binding": "invoices",
+                "coerce": "string_list",
+                "item_field": "invoice_uuid"
+              }
+            ],
+            "stop_on_status_gte": 400
+          },
+          {
+            "kind": "for_each",
+            "over": "invoices",
+            "as_binding": "inv",
+            "steps": [
+              {
+                "kind": "request",
+                "request": {
+                  "host": "api",
+                  "path": "/v2/customers/my/invoices/{inv}",
+                  "method": "GET",
+                  "query": {
+                    "per_page": "200"
+                  },
+                  "headers": {},
+                  "body": null,
+                  "purpose": "invoice_items"
+                },
+                "extract": [],
+                "stop_on_status_gte": 400
+              }
+            ],
+            "max_items": 50
+          }
+        ]
+      },
+      "broker_script": [
+        {
+          "status": 200,
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body_b64": "eyJpbnZvaWNlcyI6W3sidXVpZCI6InUtMSJ9XX0=",
+          "signature": "s"
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "method": "GET",
+            "host": "api",
+            "path": "/v2/customers/my/invoices",
+            "query": "per_page=3",
+            "headers": {
+              "X-Auth": "a"
+            },
+            "body": null,
+            "signing_token": "tok",
+            "req_sig": null
+          }
+        ],
+        "responses": [
+          {
+            "kind": "relayed",
+            "status": 200,
+            "request_url": "https://api/v2/customers/my/invoices?per_page=3",
+            "request_purpose": "invoice_list",
+            "body_b64": "eyJpbnZvaWNlcyI6W3sidXVpZCI6InUtMSJ9XX0=",
+            "signature": "s",
+            "headers": {
+              "content-type": "application/json"
+            },
+            "synthetic": false
+          },
+          {
+            "kind": "provider_error",
+            "status": 502,
+            "error": "extract: list is not an array of safe path values",
+            "synthetic": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "for-each-item-field-non-string-field-refused",
+      "auth_headers": {
+        "X-Auth": "a"
+      },
+      "signing_token": "tok",
+      "program": {
+        "purpose": "invoice_list",
+        "bindings": {},
+        "steps": [
+          {
+            "kind": "request",
+            "request": {
+              "host": "api",
+              "path": "/v2/customers/my/invoices",
+              "method": "GET",
+              "query": {
+                "per_page": "3"
+              },
+              "headers": {},
+              "body": null,
+              "purpose": "invoice_list"
+            },
+            "extract": [
+              {
+                "path": "invoices",
+                "as_binding": "invoices",
+                "coerce": "string_list",
+                "item_field": "invoice_uuid"
+              }
+            ],
+            "stop_on_status_gte": 400
+          },
+          {
+            "kind": "for_each",
+            "over": "invoices",
+            "as_binding": "inv",
+            "steps": [
+              {
+                "kind": "request",
+                "request": {
+                  "host": "api",
+                  "path": "/v2/customers/my/invoices/{inv}",
+                  "method": "GET",
+                  "query": {
+                    "per_page": "200"
+                  },
+                  "headers": {},
+                  "body": null,
+                  "purpose": "invoice_items"
+                },
+                "extract": [],
+                "stop_on_status_gte": 400
+              }
+            ],
+            "max_items": 50
+          }
+        ]
+      },
+      "broker_script": [
+        {
+          "status": 200,
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body_b64": "eyJpbnZvaWNlcyI6W3siaW52b2ljZV91dWlkIjo3fV19",
+          "signature": "s"
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "method": "GET",
+            "host": "api",
+            "path": "/v2/customers/my/invoices",
+            "query": "per_page=3",
+            "headers": {
+              "X-Auth": "a"
+            },
+            "body": null,
+            "signing_token": "tok",
+            "req_sig": null
+          }
+        ],
+        "responses": [
+          {
+            "kind": "relayed",
+            "status": 200,
+            "request_url": "https://api/v2/customers/my/invoices?per_page=3",
+            "request_purpose": "invoice_list",
+            "body_b64": "eyJpbnZvaWNlcyI6W3siaW52b2ljZV91dWlkIjo3fV19",
+            "signature": "s",
+            "headers": {
+              "content-type": "application/json"
+            },
+            "synthetic": false
+          },
+          {
+            "kind": "provider_error",
+            "status": 502,
+            "error": "extract: list is not an array of safe path values",
+            "synthetic": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "for-each-item-field-unsafe-value-refused",
+      "auth_headers": {
+        "X-Auth": "a"
+      },
+      "signing_token": "tok",
+      "program": {
+        "purpose": "invoice_list",
+        "bindings": {},
+        "steps": [
+          {
+            "kind": "request",
+            "request": {
+              "host": "api",
+              "path": "/v2/customers/my/invoices",
+              "method": "GET",
+              "query": {
+                "per_page": "3"
+              },
+              "headers": {},
+              "body": null,
+              "purpose": "invoice_list"
+            },
+            "extract": [
+              {
+                "path": "invoices",
+                "as_binding": "invoices",
+                "coerce": "string_list",
+                "item_field": "invoice_uuid"
+              }
+            ],
+            "stop_on_status_gte": 400
+          },
+          {
+            "kind": "for_each",
+            "over": "invoices",
+            "as_binding": "inv",
+            "steps": [
+              {
+                "kind": "request",
+                "request": {
+                  "host": "api",
+                  "path": "/v2/customers/my/invoices/{inv}",
+                  "method": "GET",
+                  "query": {
+                    "per_page": "200"
+                  },
+                  "headers": {},
+                  "body": null,
+                  "purpose": "invoice_items"
+                },
+                "extract": [],
+                "stop_on_status_gte": 400
+              }
+            ],
+            "max_items": 50
+          }
+        ]
+      },
+      "broker_script": [
+        {
+          "status": 200,
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body_b64": "eyJpbnZvaWNlcyI6W3siaW52b2ljZV91dWlkIjoiLi4veCJ9XX0=",
+          "signature": "s"
+        }
+      ],
+      "expect": {
+        "requests": [
+          {
+            "method": "GET",
+            "host": "api",
+            "path": "/v2/customers/my/invoices",
+            "query": "per_page=3",
+            "headers": {
+              "X-Auth": "a"
+            },
+            "body": null,
+            "signing_token": "tok",
+            "req_sig": null
+          }
+        ],
+        "responses": [
+          {
+            "kind": "relayed",
+            "status": 200,
+            "request_url": "https://api/v2/customers/my/invoices?per_page=3",
+            "request_purpose": "invoice_list",
+            "body_b64": "eyJpbnZvaWNlcyI6W3siaW52b2ljZV91dWlkIjoiLi4veCJ9XX0=",
+            "signature": "s",
+            "headers": {
+              "content-type": "application/json"
+            },
+            "synthetic": false
+          },
+          {
+            "kind": "provider_error",
+            "status": 502,
+            "error": "extract: list is not an array of safe path values",
+            "synthetic": false
+          }
+        ]
+      }
     }
   ]
 }

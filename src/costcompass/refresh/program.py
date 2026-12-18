@@ -596,11 +596,13 @@ def _apply_extract(rules: list[dict[str, Any]], body_b64: str, scope: _Scope) ->
             if raw is None:
                 scope.lists[rule["as_binding"]] = []
                 continue
-            if not isinstance(raw, list) or not all(
-                _is_safe_path_value(v) for v in raw
-            ):
+            if not isinstance(raw, list):
                 return "bad_list"
-            scope.lists[rule["as_binding"]] = list(raw)
+            item_field = rule.get("item_field")
+            items = [_pluck_field(v, item_field) for v in raw] if item_field else raw
+            if not all(_is_safe_path_value(v) for v in items):
+                return "bad_list"
+            scope.lists[rule["as_binding"]] = list(items)
             continue
         if coerce == "bool":
             value = "true" if raw is True else ""
@@ -608,6 +610,15 @@ def _apply_extract(rules: list[dict[str, Any]], body_b64: str, scope: _Scope) ->
             value = _js_string(raw)
         scope.strings[rule["as_binding"]] = value
     return "ok"
+
+
+def _pluck_field(element: Any, field: str) -> Any:
+    """One field of a list element, for a ``string_list`` rule with
+    ``item_field``. Only a JSON object has fields; anything else yields
+    ``None``, which the safe-path check then refuses as ``"bad_list"``."""
+    if not isinstance(element, dict):
+        return None
+    return element.get(field)
 
 
 def _is_safe_path_value(v: Any) -> bool:
