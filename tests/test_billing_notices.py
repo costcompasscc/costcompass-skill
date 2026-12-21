@@ -101,7 +101,7 @@ def _client_returning(status):
                     "short_name": "Claude",
                     "display_name": "Anthropic (Claude)",
                     "enabled": True,
-                    "project_id": "p-general",
+                    "project_ids": ["p-general"],
                 }
             ]
 

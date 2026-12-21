@@ -144,19 +144,19 @@ ${CLAUDE_PLUGIN_ROOT}/bin/costcompass mtd <service> --json          # one servic
 ${CLAUDE_PLUGIN_ROOT}/bin/costcompass mtd <service> details --json  # that service's totals + per-model breakout
 ```
 
-**Projects.** An account can split its cards into projects (e.g. "General",
-"Atlas"). Every figure belongs to one project and nothing adds them together.
-With only one project nothing changes. With two or more:
+**Projects.** An account can group its cards into projects (e.g. "Total",
+"Atlas"). A card can be in several projects, or none; the default project
+(`is_default`, named "Total" unless renamed) gets every new card. Nothing adds
+projects together. With only one project nothing changes. With two or more:
 
 - `mtd --json` returns `{"projects": [{id, name, is_default, mtd}], "limit_cards": [...]}`,
   one entry per project, and no total. `limit_cards` covers every project.
-- `breakdown`, `<service>` and `<service> details` need `--project <name>`
-  (name matched ignoring case). Without it they exit 2 and list the project
-  names on stderr — rerun with the one the user means, or ask which.
+- `breakdown`, `<service>` and `<service> details` read the default project
+  (Total) unless `--project <name>` (matched ignoring case) picks another.
 - `--project <name>` on any `mtd` command returns that project's usual shape.
   A refresh still updates every card; `--project` picks the figures it ends
-  on, and `<service> refresh --project <name>` exits 1 when that service has
-  no card in the project.
+  on (Total without it), and `<service> refresh` exits 1 when that service has
+  no card in that project.
 
 ```bash
 ${CLAUDE_PLUGIN_ROOT}/bin/costcompass mtd --project atlas --json
@@ -254,7 +254,9 @@ ${CLAUDE_PLUGIN_ROOT}/bin/costcompass mtd <service> refresh --vault --json # one
 `ready.refresh` is false, don't run these — give the vault-password fix above.
 
 A refresh reports a per-provider outcome list plus the refreshed MTD (as
-`projects` when there are several and no `--project`). `mtd: null` with an
+`projects` for a full refresh with several projects and no `--project`; a
+one-service refresh always returns `mtd`, Total's unless `--project` picks
+another). `mtd: null` with an
 `mtd_error` means the refresh itself worked but its closing figures couldn't be
 read — say so and offer to run `mtd`; a card
 shown as `skipped — no-days-need-fetching` is the normal 10-minute debounce, not

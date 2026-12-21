@@ -1,6 +1,8 @@
 """Projects in the CLI (doc/design/spend-grouping.md, screen 9).
 
-Every figure belongs to one project and nothing adds projects together. These
+A card can be in several projects, or none. The default project, Total, is
+the one a breakdown or a service reads when several exist and none was
+picked. These
 drive the real ``api.Client`` over an ``httpx.MockTransport`` so the query
 string each command sends is what is asserted, not a fake's arguments.
 """
@@ -18,10 +20,10 @@ from costcompass.refresh import orchestrator
 
 runner = CliRunner()
 
-GENERAL = {"id": "p-gen", "name": "General", "is_default": True, "mtd": {"USD": 115.54}}
+TOTAL = {"id": "p-tot", "name": "Total", "is_default": True, "mtd": {"USD": 285.17}}
 ATLAS = {"id": "p-atl", "name": "Atlas", "is_default": False, "mtd": {"USD": 146.1}}
 BEACON = {"id": "p-bea", "name": "Beacon", "is_default": False, "mtd": {"USD": 71.93}}
-THREE = [GENERAL, ATLAS, BEACON]
+THREE = [TOTAL, ATLAS, BEACON]
 
 SUMMARY = {
     "mtd": {"USD": 146.1},
@@ -115,7 +117,7 @@ def _client(server: Server) -> api.Client:
 
 def _conflict(body) -> Server:
     return Server(
-        [GENERAL],
+        [TOTAL],
         routes={"/dashboard/summary": httpx.Response(409, json=body)},
     )
 
@@ -148,7 +150,7 @@ def test_any_other_409_stays_a_plain_failure(body):
 
 def test_a_409_with_no_json_body_stays_a_plain_failure():
     server = Server(
-        [GENERAL], routes={"/dashboard/summary": httpx.Response(409, text="nope")}
+        [TOTAL], routes={"/dashboard/summary": httpx.Response(409, text="nope")}
     )
     with pytest.raises(api.ApiError) as exc:
         _client(server).summary()
@@ -164,7 +166,7 @@ def test_the_vault_conflict_is_unchanged():
 
 
 def test_dashboard_reads_send_the_project():
-    server = Server([GENERAL])
+    server = Server([TOTAL])
     client = _client(server)
     client.summary(provider="openai", project="p-atl")
     client.breakdown(project="p-atl")
@@ -181,17 +183,17 @@ def test_dashboard_reads_send_the_project():
 
 def test_a_name_matches_ignoring_case():
     scope = projects.resolve(_client(Server(THREE)), "  atLAS ")
-    assert scope == projects.Scope(project_id="p-atl", default_id="p-gen")
+    assert scope == projects.Scope(project_id="p-atl", default_id="p-tot")
 
 
 def test_an_unknown_name_lists_the_projects():
-    with pytest.raises(projects.ProjectError, match="General, Atlas, Beacon"):
+    with pytest.raises(projects.ProjectError, match="Total, Atlas, Beacon"):
         projects.resolve(_client(Server(THREE)), "gamma")
 
 
 def test_one_project_is_sent_by_id():
-    assert projects.resolve(_client(Server([GENERAL])), None) == projects.Scope(
-        project_id="p-gen", default_id="p-gen"
+    assert projects.resolve(_client(Server([TOTAL])), None) == projects.Scope(
+        project_id="p-tot", default_id="p-tot"
     )
 
 
@@ -234,31 +236,30 @@ def test_mtd_with_one_project_prints_exactly_what_it_did_before(serve):
     same figure, byte for byte, as against a server with no projects."""
     serve(Server(None))
     legacy = runner.invoke(main.app, ["mtd"])
-    serve(Server([GENERAL]))
+    serve(Server([TOTAL]))
     now = runner.invoke(main.app, ["mtd"])
     assert now.exit_code == legacy.exit_code == 0
     assert now.stdout == legacy.stdout == "$146.10\n"
 
 
 def test_mtd_with_one_project_names_it_on_the_summary(serve):
-    server = serve(Server([GENERAL]))
+    server = serve(Server([TOTAL]))
     runner.invoke(main.app, ["mtd"])
-    assert server.params("/dashboard/summary") == [{"project": "p-gen"}]
+    assert server.params("/dashboard/summary") == [{"project": "p-tot"}]
 
 
-def test_mtd_with_several_projects_prints_one_line_each_and_no_total(serve):
+def test_mtd_with_several_projects_prints_one_line_each_and_no_sum(serve):
+    """Total is a project like the others: its line is its own figure, and
+    nothing below adds the lines up."""
     server = serve(Server(THREE))
     result = runner.invoke(main.app, ["mtd"])
     assert result.exit_code == 0, result.output
-    assert result.stdout == (
-        "  $115.54  General\n  $146.10  Atlas\n   $71.93  Beacon\n"
-    )
-    assert "Total" not in result.output
+    assert result.stdout == ("  $285.17  Total\n  $146.10  Atlas\n   $71.93  Beacon\n")
     # One batched list; no summary per project and none across them.
     assert "/dashboard/summary" not in server.paths()
 
 
-def test_mtd_json_with_several_projects_has_no_total(serve):
+def test_mtd_json_with_several_projects_has_no_sum(serve):
     serve(Server(THREE))
     result = runner.invoke(main.app, ["mtd", "--json"])
     assert result.exit_code == 0, result.output
@@ -266,10 +267,10 @@ def test_mtd_json_with_several_projects_has_no_total(serve):
     assert data == {
         "projects": [
             {
-                "id": "p-gen",
-                "name": "General",
+                "id": "p-tot",
+                "name": "Total",
                 "is_default": True,
-                "mtd": {"USD": 115.54},
+                "mtd": {"USD": 285.17},
             },
             {
                 "id": "p-atl",
@@ -321,22 +322,39 @@ def test_mtd_unknown_project_fails_and_names_the_projects(serve):
     result = runner.invoke(main.app, ["mtd", "--project", "gamma"])
     assert result.exit_code == 1
     assert result.stdout == ""
-    assert "Unknown project 'gamma'. Projects: General, Atlas, Beacon" in result.stderr
+    assert "Unknown project 'gamma'. Projects: Total, Atlas, Beacon" in result.stderr
 
 
 @pytest.mark.parametrize("args", [["breakdown"], ["openai"], ["openai", "details"]])
-def test_a_scoped_view_with_several_projects_needs_one(serve, args):
-    """A breakdown or a service's figure over every project would add projects
-    together, so the command asks for one rather than picking General."""
-    server = serve(Server(THREE))
+def test_a_scoped_view_with_several_projects_reads_total(serve, args):
+    """With several projects and none picked, a breakdown or a service's
+    figure reads Total, the default project, not a refusal."""
+    server = serve(Server(THREE, routes={"/providers": _cards}))
     result = runner.invoke(main.app, ["mtd", *args])
-    assert result.exit_code == 2
-    assert result.stdout == ""
-    assert "This account has 3 projects. Pick one with --project <name>" in (
-        result.stderr
-    )
-    assert "General, Atlas, Beacon" in result.stderr
-    assert not any(p.startswith("/dashboard/") for p in server.paths())
+    assert result.exit_code == 0, result.output
+    dashboard = [
+        p
+        for path in ("/dashboard/summary", "/dashboard/breakdown")
+        for p in server.params(path)
+    ]
+    assert dashboard
+    assert all(p["project"] == "p-tot" for p in dashboard)
+
+
+def test_total_is_found_by_its_flag_not_its_name(serve):
+    """Total can be renamed; the default is the row flagged is_default."""
+    renamed = [{**ATLAS, "is_default": False}, {**TOTAL, "name": "Everything"}]
+    server = serve(Server(renamed))
+    result = runner.invoke(main.app, ["mtd", "breakdown"])
+    assert result.exit_code == 0, result.output
+    assert server.params("/dashboard/breakdown") == [{"project": "p-tot"}]
+
+
+def test_several_projects_and_no_default_is_an_incompatible_response(serve):
+    serve(Server([ATLAS, BEACON]))
+    result = runner.invoke(main.app, ["mtd", "breakdown"])
+    assert result.exit_code == 1
+    assert "Incompatible API response" in result.stderr
 
 
 def test_breakdown_with_a_project_reads_only_that_project(serve):
@@ -355,14 +373,14 @@ def _cards(request):
                 "id": "openai",
                 "display_name": "OpenAI",
                 "enabled": True,
-                "project_id": "p-atl",
+                "project_ids": ["p-tot", "p-atl"],
             },
             {
                 "id": "anthropic",
                 "short_name": "Claude",
                 "display_name": "Anthropic",
                 "enabled": True,
-                "project_id": "p-gen",
+                "project_ids": ["p-tot"],
             },
         ],
     )
@@ -377,24 +395,45 @@ def test_a_service_resolves_among_the_projects_cards(serve):
     ]
 
 
-def test_a_card_with_no_project_is_in_the_default_project(serve):
-    # The server sends a card made before projects with project_id null and
-    # counts it in the default project, so its name finds it there.
+def test_a_card_in_several_projects_is_found_in_each(serve):
+    server = serve(Server(THREE, routes={"/providers": _cards}))
+    for name in ("total", "atlas"):
+        result = runner.invoke(main.app, ["mtd", "openai", "--project", name])
+        assert result.exit_code == 0, result.output
+    assert server.params("/dashboard/summary") == [
+        {"provider": "openai", "project": "p-tot"},
+        {"provider": "openai", "project": "p-atl"},
+    ]
+
+
+def test_a_card_in_no_project_is_in_none_of_them(serve):
+    """A card in no project counts nowhere, so no project offers it; it is not
+    read as the default project's."""
+
     def cards(request):
         return httpx.Response(
             200,
-            json=[{"id": "openai", "display_name": "OpenAI", "project_id": None}],
+            json=[{"id": "openai", "display_name": "OpenAI", "project_ids": []}],
         )
 
-    server = serve(Server(THREE, routes={"/providers": cards}))
-    result = runner.invoke(main.app, ["mtd", "openai", "--project", "general"])
-    assert result.exit_code == 0, result.output
-    assert server.params("/dashboard/summary") == [
-        {"provider": "openai", "project": "p-gen"}
-    ]
-    other = runner.invoke(main.app, ["mtd", "openai", "--project", "atlas"])
-    assert other.exit_code == 1
-    assert "Unknown service 'openai'" in other.stderr
+    serve(Server(THREE, routes={"/providers": cards}))
+    for args in (["openai"], ["openai", "--project", "total"]):
+        result = runner.invoke(main.app, ["mtd", *args])
+        assert result.exit_code == 1
+        assert "Unknown service 'openai'" in result.stderr
+
+
+@pytest.mark.parametrize("card", [{}, {"project_ids": None}, {"project_ids": "p-tot"}])
+def test_a_card_without_a_project_list_is_an_incompatible_response(serve, card):
+    def cards(request):
+        return httpx.Response(
+            200, json=[{"id": "openai", "display_name": "OpenAI", **card}]
+        )
+
+    serve(Server(THREE, routes={"/providers": cards}))
+    result = runner.invoke(main.app, ["mtd", "openai"])
+    assert result.exit_code == 1
+    assert "Incompatible API response" in result.stderr
 
 
 def test_a_service_in_another_project_is_unknown_here(serve):
@@ -429,7 +468,7 @@ def test_refresh_ends_on_one_line_per_project(serve, refresh):
     result = runner.invoke(main.app, ["mtd", "refresh", "--vault"])
     assert result.exit_code == 0, result.output
     assert result.stdout.endswith(
-        "Month-to-date:\n  $115.54  General\n  $146.10  Atlas\n   $71.93  Beacon\n"
+        "Month-to-date:\n  $285.17  Total\n  $146.10  Atlas\n   $71.93  Beacon\n"
     )
 
 
@@ -437,8 +476,32 @@ def test_refresh_json_with_several_projects(serve, refresh):
     serve(Server(THREE))
     result = runner.invoke(main.app, ["mtd", "refresh", "--vault", "--json"])
     data = json.loads(result.stdout)
-    assert [p["name"] for p in data["projects"]] == ["General", "Atlas", "Beacon"]
+    assert [p["name"] for p in data["projects"]] == ["Total", "Atlas", "Beacon"]
     assert "mtd" not in data
+
+
+def test_a_service_refresh_with_several_projects_ends_on_total(serve, refresh):
+    server = serve(Server(THREE, routes={"/providers": _cards}))
+    result = runner.invoke(main.app, ["mtd", "openai", "refresh", "--vault"])
+    assert result.exit_code == 0, result.output
+    assert server.params("/dashboard/summary") == [
+        {"provider": "openai", "project": "p-tot"}
+    ]
+    assert result.stdout.endswith("\nMonth-to-date: $146.10\n")
+
+
+def test_a_service_refresh_outside_total_is_refused_before_it_runs(serve, refresh):
+    def cards(request):
+        return httpx.Response(
+            200,
+            json=[{"id": "openai", "display_name": "OpenAI", "project_ids": ["p-atl"]}],
+        )
+
+    serve(Server(THREE, routes={"/providers": cards}))
+    result = runner.invoke(main.app, ["mtd", "openai", "refresh", "--vault"])
+    assert result.exit_code == 1
+    assert "Unknown service 'openai'" in result.stderr
+    assert refresh == []
 
 
 def test_refresh_with_a_project_ends_on_that_project(serve, refresh):
@@ -454,9 +517,9 @@ def test_refresh_with_a_project_ends_on_that_project(serve, refresh):
 
 
 def test_refresh_with_one_project_ends_as_it_did_before(serve, refresh):
-    server = serve(Server([GENERAL]))
+    server = serve(Server([TOTAL]))
     result = runner.invoke(main.app, ["mtd", "refresh", "--vault", "--json"])
-    assert server.params("/dashboard/summary") == [{"project": "p-gen"}]
+    assert server.params("/dashboard/summary") == [{"project": "p-tot"}]
     assert json.loads(result.stdout)["mtd"] == {"USD": 146.1}
 
 
@@ -489,7 +552,7 @@ def test_a_failed_closing_read_does_not_fail_the_refresh(serve, refresh, as_json
     missing rather than reporting a failed run."""
     serve(
         Server(
-            [GENERAL],
+            [TOTAL],
             routes={"/dashboard/summary": httpx.Response(500, json={})},
         )
     )
@@ -511,7 +574,7 @@ def test_a_failed_closing_read_does_not_fail_the_refresh(serve, refresh, as_json
 def test_a_project_refusal_after_the_refresh_is_a_note_too(serve, refresh):
     serve(
         Server(
-            [GENERAL],
+            [TOTAL],
             routes={
                 "/dashboard/summary": httpx.Response(
                     409, json={"detail": {"code": "project_required"}}
@@ -563,13 +626,13 @@ def test_refresh_limits_fall_back_to_the_summary_on_an_older_server(serve, refre
 def test_format_projects_aligns_and_keeps_currencies_apart():
     text = render.format_projects(
         [
-            {"name": "General", "mtd": {"USD": 5.0, "EUR": 2.0}},
+            {"name": "Total", "mtd": {"USD": 5.0, "EUR": 2.0}},
             {"name": "Atlas", "mtd": {}},
         ],
         primary_currency="USD",
     )
     lines = text.split("\n")
-    assert lines[0] == "  $5.00 + €2.00  General"
+    assert lines[0] == "  $5.00 + €2.00  Total"
     assert lines[1] == "          $0.00  Atlas"
 
 

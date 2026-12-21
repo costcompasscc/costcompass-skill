@@ -92,8 +92,9 @@ meanings. For a service or breakdown, chain the matching `mtd …` command after
   includes subscriptions, before credits) the same way when relevant.
 - **Projects.** When the document has `projects` instead of `mtd`, the account
   has several projects: report each project's `mtd` on its own line, in the
-  order given, and **never add projects together** (one project can hold an
-  "All keys" card whose spend another project's cards also count). For one
+  order given, and **never add projects together** (a card can be in several
+  projects, so a sum counts it twice). The default project, Total, is the
+  account's whole view unless the user removed cards from it. For one
   project's detail, rerun with `--project <name>` (see the reference).
 - Report the **all-in card total** by default; only break out "subscription vs
   usage" when the user explicitly asks. (Full field meanings in the reference.)

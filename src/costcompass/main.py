@@ -377,13 +377,14 @@ def _closing_figures(
     has only one).
 
     A refresh of one service ends on that service's figure within the project,
-    and on the per-project list when there are several and none was picked.
+    which is Total when there are several and none was picked, as
+    ``mtd <service>`` reads it.
     """
     locale = render.locale_of(preferences)
     primary = render.primary_currency_of(preferences)
     try:
         scope = projects_mod.resolve(client, project)
-        if scope.listing is not None:
+        if scope.listing is not None and scoped_provider is None:
             return Closing(
                 projects_mod.payload(scope.listing),
                 "\nMonth-to-date:\n"
@@ -391,7 +392,9 @@ def _closing_figures(
                     scope.listing, locale=locale, primary_currency=primary
                 ),
             )
-        summary = client.summary(provider=scoped_provider, project=scope.project_id)
+        summary = client.summary(
+            provider=scoped_provider, project=projects_mod.one(scope)
+        )
         mtd = api.required_totals(summary, "mtd")
     except (api.ApiError, projects_mod.ProjectError) as exc:
         return _closing_unavailable(exc)
@@ -421,19 +424,23 @@ def _after_refresh(
 def _check_project(
     cfg: config.Config, key: str, project: str | None, service: str | None
 ) -> None:
-    """Refuse an unknown ``--project``, or a service that has no card in it,
-    before a refresh starts, not after.
+    """Refuse an unknown ``--project``, or a service that has no card in the
+    project its figures come from, before a refresh starts, not after.
 
     The run itself still refreshes the service's cards in every project (a
-    refresh always brings every card up to date); ``--project`` picks the
-    figures it ends on, so a service that isn't in the project would end on a
-    quiet $0 for it instead of the "Unknown service" ``mtd`` gives."""
-    if project is None:
+    refresh always brings every card up to date); the project (``--project``,
+    else Total) picks the figures it ends on, so a service that isn't in it
+    would end on a quiet $0 for it instead of the "Unknown service" ``mtd``
+    gives."""
+    if project is None and service is None:
         return
     with api.Client(cfg.api_url, key) as client:
         scope = projects_mod.resolve(client, project)
         if service is not None:
-            services.resolve(service, projects_mod.cards_in(scope, client.providers()))
+            services.resolve(
+                service,
+                projects_mod.cards_in(projects_mod.one(scope), client.providers()),
+            )
 
 
 def _paused_lines(exc: api.BillingPaused, status: Any) -> list[str]:
@@ -495,7 +502,8 @@ def mtd(
         None,
         "--project",
         help="Show one project, by name (any case). Without it, an account with "
-        "several projects shows one line per project.",
+        "several projects shows one line per project, and a breakdown or a "
+        "service reads Total.",
     ),
 ) -> None:
     """Show month-to-date spend, or refresh provider usage."""
@@ -577,7 +585,7 @@ def mtd(
             scope = projects_mod.resolve(client, project)
             if scope.listing is not None and act.kind == "total":
                 # Two or more projects and none picked: each project's own
-                # figure, never a total across them. Freshness is a fact about
+                # figure, Total among them, and no sum of the lines. Freshness is a fact about
                 # one project's cards, so there is no staleness line here;
                 # limits come from the account-wide read.
                 limit_cards = _limit_cards(client)
@@ -603,7 +611,7 @@ def mtd(
                     unread,
                 )
                 return
-            project_id = projects_mod.require_one(scope)
+            project_id = projects_mod.one(scope)
             if act.kind == "breakdown":
                 cards = client.breakdown(project=project_id)
                 # The breakdown payload is a bare list with nowhere to carry
@@ -640,7 +648,7 @@ def mtd(
                 )
                 return
 
-            providers = projects_mod.cards_in(scope, client.providers())
+            providers = projects_mod.cards_in(project_id, client.providers())
             prov = services.match(act.service, providers)
             if prov is not None:
                 provider_id = prov["id"]
@@ -716,8 +724,6 @@ def mtd(
                 render.billing_note(status),
                 unread,
             )
-    except projects_mod.ProjectChoiceNeeded as exc:
-        _fail(str(exc), 2)
     except (api.ApiError, services.ResolveError, projects_mod.ProjectError) as exc:
         _fail_with(exc)
 

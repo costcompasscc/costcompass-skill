@@ -248,7 +248,7 @@ def _install_api(monkeypatch, summary, cards, *, raw=None):
                     "id": "example",
                     "display_name": "Example",
                     "enabled": True,
-                    "project_id": "p1",
+                    "project_ids": ["p1"],
                 }
             ]
         elif path.endswith("/account/preferences"):

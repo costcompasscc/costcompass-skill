@@ -1,8 +1,10 @@
 """Which project a command reads (doc/design/spend-grouping.md, screen 9).
 
-A project is a named set of whole cards, and every total belongs to exactly
-one. Nothing here adds projects together: a command reads either one
-project's figures, or the list of projects with each one's own month-to-date.
+A project is a named set of whole cards. A card can be in several projects, or
+in none. The default project, Total (found by its ``is_default`` flag, since
+it can be renamed), is where every new card lands. A command reads either one
+project's figures, or the list of projects with each one's own month-to-date;
+nothing here adds the lines of that list together.
 
 The project is looked up by name in ``GET /projects`` (ignoring case, the
 same rule the server's unique index uses) and sent as its id on every
@@ -23,18 +25,14 @@ class ProjectError(Exception):
     against a server that has no projects."""
 
 
-class ProjectChoiceNeeded(ProjectError):
-    """The account has two or more projects and the command needs one."""
-
-
 @dataclass(frozen=True)
 class Scope:
     """What a command reads.
 
     ``listing`` is set when the account has two or more projects and none was
-    picked: the command shows the list, or refuses. Otherwise ``project_id``
-    is the one project every dashboard read names, and None only against a
-    server with no projects.
+    picked: ``mtd`` shows the list, and every other command reads Total
+    (``default_id``). Otherwise ``project_id`` is the one project every
+    dashboard read names, and None only against a server with no projects.
     """
 
     project_id: str | None
@@ -42,21 +40,27 @@ class Scope:
     default_id: str | None = None
 
 
-def cards_in(scope: Scope, cards: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The ``/providers`` cards in the scope's one project, or every card when
-    there is none (a server without projects).
+def cards_in(
+    project_id: str | None, cards: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """The ``/providers`` cards in one project, by its id in each card's
+    ``project_ids``, or every card when there is none (a server without
+    projects).
 
-    A card with no ``project_id`` belongs to the default project: the server
-    reads a NULL project that way, so a card made before projects existed is
-    still found under the default project's name.
+    A card whose ``project_ids`` is empty is in no project, so no project
+    offers it. A card without the list fails loud as an incompatible response
+    rather than quietly dropping out of every project.
     """
-    if scope.project_id is None:
+    if project_id is None:
         return cards
-    return [
-        c
-        for c in cards
-        if (c.get("project_id") or scope.default_id) == scope.project_id
-    ]
+    picked = []
+    for card in cards:
+        ids = card.get("project_ids")
+        if not isinstance(ids, list):
+            raise _incompatible()
+        if project_id in ids:
+            picked.append(card)
+    return picked
 
 
 def _incompatible() -> api.ApiError:
@@ -114,24 +118,24 @@ def resolve(client: api.Client, name: str | None) -> Scope:
     return Scope(project_id=None, listing=rows, default_id=default_id)
 
 
-def require_one(scope: Scope) -> str | None:
-    """The one project a command that can't show a list reads, or refuse.
+def one(scope: Scope) -> str | None:
+    """The one project a command that can't show a list reads: the picked
+    one, or Total when there are several and none was picked.
 
-    A breakdown or a service's figure across every project would add projects
-    together, so with two or more and no ``--project`` the command asks for
-    one instead of picking one silently.
+    Total is a project like any other, so its figures are the account's
+    default view, not a sum of the others. A list with no default fails loud
+    as an incompatible response rather than picking a project by position.
     """
-    if scope.listing is not None:
-        raise ProjectChoiceNeeded(
-            f"This account has {len(scope.listing)} projects. Pick one with "
-            f"--project <name>: {names(scope.listing)}"
-        )
-    return scope.project_id
+    if scope.listing is None:
+        return scope.project_id
+    if scope.default_id is None:
+        raise _incompatible()
+    return scope.default_id
 
 
 def payload(rows: list[dict[str, Any]]) -> dict[str, Any]:
     """The ``--json`` shape for two or more projects: one entry per project,
-    in the user's order, and no total."""
+    in the user's order, Total among them, and no sum of the entries."""
     return {
         "projects": [
             {

@@ -281,7 +281,7 @@ def test_details_json(clean_env, monkeypatch):
                     "short_name": "Claude",
                     "display_name": "Anthropic (Claude)",
                     "enabled": True,
-                    "project_id": "p-general",
+                    "project_ids": ["p-general"],
                 }
             ]
 
@@ -343,7 +343,7 @@ class _FakeCardsClient:
                 "short_name": "Claude",
                 "display_name": "Anthropic",
                 "enabled": True,
-                "project_id": "p-general",
+                "project_ids": ["p-general"],
             }
         ]
 
@@ -793,7 +793,7 @@ class _StaleClient:
                 "short_name": "Claude",
                 "display_name": "Anthropic (Claude)",
                 "enabled": True,
-                "project_id": "p-general",
+                "project_ids": ["p-general"],
             }
         ]
 

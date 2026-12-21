@@ -169,14 +169,15 @@ flat fee it shows just its amount, with no burn/forecast/per-model detail.
 `mtd breakdown` is the unified view — it lists providers _and_ subscriptions
 and its total matches `mtd`.
 
-**Projects.** Cards can be split into projects in the web app, and every total
-belongs to one project. With only one project, everything above prints exactly
-as before. With two or more, `costcompass mtd` prints one line per project and
-no total line, since adding projects together could count an "All keys" card
-twice. `--project <name>` scopes any `mtd` command to one project. A refresh
-still updates every card; `--project` picks the figures it ends on, and a
-service refresh refuses a service with no card in that project. `breakdown` and a service's figure need it, and exit 2 listing the
-project names without it.
+**Projects.** Cards can be grouped into projects in the web app. A card can be
+in several projects, or none. The default project, Total, gets every new card.
+With only Total, everything above prints exactly as before. With two or more,
+`costcompass mtd` prints one line per project, Total among them, and no sum
+line, since a card in two projects would count twice. `breakdown` and a
+service's figure read Total. `--project <name>` scopes any `mtd` command to
+one project. A refresh still updates every card; the project (`--project`,
+else Total) picks the figures it ends on, and a service refresh refuses a
+service with no card in that project.
 
 ### JSON output
 

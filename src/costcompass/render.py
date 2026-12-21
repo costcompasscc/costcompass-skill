@@ -421,12 +421,12 @@ def format_projects(
     locale: str = DEFAULT_LOCALE,
     primary_currency: str | None = None,
 ) -> str:
-    """One line per project: its month-to-date, then its name. No total line.
+    """One line per project: its month-to-date, then its name. No sum line.
 
-    Each project's figure is its own, and adding them would count an "All
-    keys" card and its narrower cards twice when they sit in different
-    projects. A project holding two currencies shows both, joined, never
-    folded into one.
+    Each project's figure is its own. Total is one of the lines, and a card
+    can sit in several projects, so adding the lines would count it more than
+    once. A project holding two currencies shows both, joined, never folded
+    into one.
     """
     figures = []
     for project in projects:
