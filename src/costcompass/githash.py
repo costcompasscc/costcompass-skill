@@ -3,4 +3,4 @@
 Empty when generated outside a git tree.
 """
 
-GIT_SHA = "5db1351a86ae"
+GIT_SHA = "fd1f31bcafd3"
