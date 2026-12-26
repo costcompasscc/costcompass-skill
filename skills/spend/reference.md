@@ -30,11 +30,11 @@ echo "$CLAUDE_PLUGIN_ROOT/scripts/costcompass"
 ## Fix: API key (`ready.spend` false)
 
 Not being set up yet is the **normal first run**, not an error. The user asked
-what they're spending; the answer is "you're not set up yet, here's the two ways
-to fix it". Give them that and stop.
+what they're spending; the answer is "you're not set up yet, here's how to fix
+it". Give them that and stop.
 
 The user needs a CostCompass **API key**, issued from their account's settings.
-Both options below assume they already hold one — so say where to get it
+The step below assumes they already hold one — so say where to get it
 **first**. Telling someone to run `auth login` and only then mentioning the key
 comes from Settings is backwards; they hit the hidden prompt with nothing to
 type.
@@ -53,20 +53,11 @@ a local dev stack → `http://localhost:8080/app/settings/api-keys`). Use the
 > **First, get an API key** from CostCompass → Settings → API keys:
 > <server>/app/settings/api-keys
 >
-> **Then store it**, one of these two ways:
->
-> **1. Keychain (recommended)** — verifies the key against the server, then
-> stores it in your OS credential store. Run it in a **real terminal window**,
-> not in Claude Code:
+> **Then store it.** This checks the key against the server and saves it in your
+> OS credential store. Run it in a **real terminal window**, not in Claude Code:
 >
 > ```
 > ${CLAUDE_PLUGIN_ROOT}/scripts/costcompass auth login
-> ```
->
-> **2. Environment variable** — export it, then relaunch Claude Code:
->
-> ```
-> export COSTCOMPASS_API_KEY=…
 > ```
 
 Adapt only these: substitute the real settings URL for `<server>/app/settings/api-keys`,
@@ -93,35 +84,31 @@ no `CLAUDE_PLUGIN_ROOT`), and append `--url <base>` to the `auth login` line if
 
 Never ask the user to paste the key into the chat, and never echo one back.
 
+If `auth login` tells them that the machine has no credential store, point them to
+"Where the secrets come from" in the README. Don't suggest an environment
+variable in any other case.
+
 ## Fix: vault password (`ready.refresh` false)
 
 Only raise this if the user actually asked to refresh. Same shape as the API-key
-fix above — two options, no diagnostics, no lecture.
+fix above — one step, no diagnostics, no lecture.
 
 **Say this, and little else:**
 
 > Refreshing needs your vault password, which unlocks your provider
-> credentials. Do one of the following:
->
-> **1. Keychain (recommended)** — checks the password really decrypts your
-> vault, then stores it. Run it in a **real terminal window**, not in Claude
-> Code:
+> credentials. This checks that the password really decrypts your vault, then
+> saves it in your OS credential store. Run it in a **real terminal window**, not
+> in Claude Code:
 >
 > ```
 > ${CLAUDE_PLUGIN_ROOT}/scripts/costcompass auth vault
-> ```
->
-> **2. Environment variable** — export it, then relaunch Claude Code:
->
-> ```
-> read -rs COSTCOMPASS_VAULT_PASSWORD && export COSTCOMPASS_VAULT_PASSWORD
 > ```
 
 Substitute the resolved CLI path in that `auth vault` line, for the same reason
 as the `auth login` one above: they run it in their own terminal, where
 `CLAUDE_PLUGIN_ROOT` does not exist.
 
-A third option exists — `vault_password = "…"` in
+Another option exists — `vault_password = "…"` in
 `~/.config/costcompass/config.toml` (mode 0600) — but it is **plaintext on
 disk**. Offer it only if they ask for it, and say that plainly when you do.
 

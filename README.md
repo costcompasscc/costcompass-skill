@@ -67,10 +67,10 @@ against your actual vault. Neither is ever accepted as a command-line argument,
 and both go into your OS credential store — Keychain on macOS, Credential
 Manager on Windows, Secret Service on Linux.
 
-Prefer environment variables? Export `COSTCOMPASS_API_KEY` and
-`COSTCOMPASS_VAULT_PASSWORD` before launching Claude Code and skip the above.
-The stored value wins if both exist; `/costcompass:auth-status` always tells you
-which is in use.
+If you set the plugin up earlier with environment variables, that still works: the
+CLI reads them when nothing is stored. A stored value wins if both exist, and
+`/costcompass:auth-status` tells you which is in use. See
+[Where the secrets come from](#where-the-secrets-come-from).
 
 ## Refreshing
 
@@ -267,8 +267,7 @@ costcompass mtd refresh --vault --quiet  # no progress ticker
 
 The vault password is **never** taken as a command-line argument (it
 would leak via shell history). `--vault` prompts interactively; for
-non-interactive use, pipe it on stdin or set
-`COSTCOMPASS_VAULT_PASSWORD`.
+non-interactive use, store it once or pipe it on stdin.
 
 ### Non-interactive refresh (automation)
 
@@ -284,19 +283,12 @@ costcompass auth vault                   # verifies, then stores it
 costcompass mtd refresh --vault --json   # no prompt, nothing to type
 ```
 
-Or keep it in the environment only, for a machine where you'd rather persist
-nothing:
+Or, on a machine where you'd rather persist nothing, pipe it in. When no password
+is configured and stdin isn't a TTY, `--vault` reads one line from it, so your
+password manager's own command can supply it:
 
 ```bash
-read -rs COSTCOMPASS_VAULT_PASSWORD && export COSTCOMPASS_VAULT_PASSWORD
-costcompass mtd refresh --vault --json
-unset COSTCOMPASS_VAULT_PASSWORD         # drop it when done
-```
-
-`--vault` also falls back to stdin when not a TTY:
-
-```bash
-printf '%s' "$pw" | costcompass mtd refresh --vault --json
+your-password-manager-command | costcompass mtd refresh --vault --json
 ```
 
 Your vault password decrypts _every_ provider credential, so it deserves the
