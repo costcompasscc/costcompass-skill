@@ -25,6 +25,7 @@ that layout.
 ## Layout
 
 ```
+.claude/         this file; a CLAUDE.md at the root fails the strict plugin check
 .claude-plugin/  plugin.json + marketplace.json (this repo is its own marketplace)
 skills/spend/    the /costcompass:spend skill
 commands/        thin shims: mtd, refresh, auth-status — they delegate to the skill
