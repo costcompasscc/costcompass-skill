@@ -94,13 +94,18 @@ returns your figures. No provider credential is sent.
 
 1. The plugin downloads your encrypted vault and decrypts it on your machine.
 2. It sends each credential it needs over HTTPS to CostCompass's broker, which
-   uses it to call that provider. The broker does see the credential in
-   plaintext, for that one request, and it doesn't store or log it.
-3. For a provider you connected by signing in, it sends the refresh token to
+   uses it to call that provider. A refresh can take several requests per
+   provider. The broker sees the credential in plaintext while it handles each
+   one, and it doesn't store or log it.
+3. For most providers you connected by signing in, it sends the refresh token to
    CostCompass's OAuth broker, which exchanges it for a short-lived access token.
-   If the provider replaces the refresh token, the plugin encrypts the new one
-   into your vault.
+   The OAuth broker doesn't store or log the token. It logs a short one-way
+   fingerprint of it, to trace failed refreshes. If the provider replaces the
+   refresh token, the plugin encrypts the new one into your vault.
 4. The usage data that comes back is saved to your CostCompass account.
+
+CostCompass's traffic passes through Cloudflare, which handles the HTTPS
+connection and so can see these requests in transit.
 
 All of this goes to `app.costcompass.cc`, or to the server you set yourself. The
 first run also downloads the CLI's Python dependencies from PyPI, and uv may
