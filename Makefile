@@ -15,12 +15,14 @@ help:  ## Show this list of targets
 # Two package managers because the tree holds two languages: uv owns the Python
 # CLI (the shipped artifact), npm owns prettier and nothing else. No application
 # JavaScript exists here and none should — if node_modules/ ever holds something
-# the CLI imports, that is the bug, not this target.
+# the CLI imports, that is the bug, not this target. It lives in tools/ because this
+# root is the plugin folder: Claude Code installs a root lockfile's packages for
+# every plugin user.
 install:  ## Install Python (uv) and formatter (npm) dependencies
 	@echo "→ installing Python deps (uv)"
 	@uv sync --quiet
 	@echo "→ installing formatter deps (prettier)"
-	@npm ci
+	@npm ci --prefix tools
 	@echo "✓ install complete"
 
 ##@ Quality
@@ -66,7 +68,7 @@ fmt-python-check:  ## Check Python formatting only (ruff format --check)
 # unpinned prettier from the registry, so the formatter version deciding the gate
 # is whatever the registry served that minute. The guard names the real cause and
 # the fix instead.
-PRETTIER := node_modules/.bin/prettier
+PRETTIER := tools/node_modules/.bin/prettier
 REQUIRE_PRETTIER = test -x $(PRETTIER) || { \
 	  echo "✗ $(PRETTIER) not found — run: make install"; exit 1; }
 

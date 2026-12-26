@@ -58,8 +58,8 @@ about your spend before you're set up does the same thing.)
 The two commands, for reference, where `<plugin>` is that path:
 
 ```
-<plugin>/bin/costcompass auth login   # your API key
-<plugin>/bin/costcompass auth vault   # your vault password, for refreshing
+<plugin>/scripts/costcompass auth login   # your API key
+<plugin>/scripts/costcompass auth vault   # your vault password, for refreshing
 ```
 
 Each one **verifies before it stores**: the key against the server, the password
@@ -308,7 +308,7 @@ rather than a vendored duplicate that drifts.
 
 **`requirements.txt`, `VERSION` and `src/costcompass/githash.py` are generated —
 never hand-edit them.** The first two derive from `pyproject.toml` + `uv.lock`,
-because `bin/costcompass` installs with `--require-hashes` and has no lockfile
+because `scripts/costcompass` installs with `--require-hashes` and has no lockfile
 resolver at install time:
 
 ```bash

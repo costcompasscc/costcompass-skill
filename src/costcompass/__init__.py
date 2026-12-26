@@ -35,7 +35,7 @@ def package_version() -> str:
 def build_id() -> str:
     """Version plus the commit it was generated from, e.g. ``1.1.0 (git abc123)``.
 
-    The version alone does not identify a build. ``bin/costcompass`` keys its
+    The version alone does not identify a build. ``scripts/costcompass`` keys its
     venv on a digest of the code precisely because the version need not move
     when the code does, so two different builds can both call themselves
     1.1.0 — which is the case worth telling apart when a relay looks stale.

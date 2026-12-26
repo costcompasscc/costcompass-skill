@@ -5,7 +5,7 @@
 # `requirements.txt` and `VERSION` are build artifacts that happen to be
 # committed: the plugin is installed by copying this repo's root into a
 # versioned cache, with no uv and no lockfile resolution at install time, so
-# `bin/costcompass` needs a flat hash-pinned dependency list sitting next to it.
+# `scripts/costcompass` needs a flat hash-pinned dependency list sitting next to it.
 # `plugin.json`'s version is the same number wearing a marketplace hat.
 # `pyproject.toml` is the one place a version is authored. Edit it (or
 # `uv.lock`) and re-run this script. Never hand-edit `requirements.txt`,

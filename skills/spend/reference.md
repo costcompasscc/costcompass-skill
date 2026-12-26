@@ -8,15 +8,15 @@ needs this file.
 All commands use the bundled CLI by full path — never a bare `costcompass`:
 
 ```
-${CLAUDE_PLUGIN_ROOT}/bin/costcompass
+${CLAUDE_PLUGIN_ROOT}/scripts/costcompass
 ```
 
 **When you SHOW one of these commands to the user rather than running it
 yourself, substitute the resolved path first.** `CLAUDE_PLUGIN_ROOT` is set in
 your environment, not in the user's shell — and the secret-storing commands
 below are precisely the ones they must run in their own terminal window, where
-it is unset. Handing them `${CLAUDE_PLUGIN_ROOT}/bin/costcompass auth login`
-expands to `/bin/costcompass auth login` and fails with "no such file", which
+it is unset. Handing them `${CLAUDE_PLUGIN_ROOT}/scripts/costcompass auth login`
+expands to `/scripts/costcompass auth login` and fails with "no such file", which
 looks like a broken install rather than a broken instruction. The path is not
 guessable either: it is inside the installed plugin, under a directory named
 for the plugin version, so it moves on every update.
@@ -24,7 +24,7 @@ for the plugin version, so it moves on every update.
 Resolve it once, and paste the absolute result into your message:
 
 ```bash
-echo "$CLAUDE_PLUGIN_ROOT/bin/costcompass"
+echo "$CLAUDE_PLUGIN_ROOT/scripts/costcompass"
 ```
 
 ## Fix: API key (`ready.spend` false)
@@ -60,7 +60,7 @@ a local dev stack → `http://localhost:8080/app/settings/api-keys`). Use the
 > not in Claude Code:
 >
 > ```
-> ${CLAUDE_PLUGIN_ROOT}/bin/costcompass auth login
+> ${CLAUDE_PLUGIN_ROOT}/scripts/costcompass auth login
 > ```
 >
 > **2. Environment variable** — export it, then relaunch Claude Code:
@@ -108,7 +108,7 @@ fix above — two options, no diagnostics, no lecture.
 > Code:
 >
 > ```
-> ${CLAUDE_PLUGIN_ROOT}/bin/costcompass auth vault
+> ${CLAUDE_PLUGIN_ROOT}/scripts/costcompass auth vault
 > ```
 >
 > **2. Environment variable** — export it, then relaunch Claude Code:
@@ -138,10 +138,10 @@ that moving it to the credential store (`auth vault`) is safer. Don't nag.
 Always use `--json`, then summarize in plain language.
 
 ```bash
-${CLAUDE_PLUGIN_ROOT}/bin/costcompass mtd --json                    # total month-to-date (all services)
-${CLAUDE_PLUGIN_ROOT}/bin/costcompass mtd breakdown --json          # EVERY card ranked (providers + subscriptions); total matches `mtd`
-${CLAUDE_PLUGIN_ROOT}/bin/costcompass mtd <service> --json          # one service (e.g. claude, openai, google)
-${CLAUDE_PLUGIN_ROOT}/bin/costcompass mtd <service> details --json  # that service's totals + per-model breakout
+${CLAUDE_PLUGIN_ROOT}/scripts/costcompass mtd --json                    # total month-to-date (all services)
+${CLAUDE_PLUGIN_ROOT}/scripts/costcompass mtd breakdown --json          # EVERY card ranked (providers + subscriptions); total matches `mtd`
+${CLAUDE_PLUGIN_ROOT}/scripts/costcompass mtd <service> --json          # one service (e.g. claude, openai, google)
+${CLAUDE_PLUGIN_ROOT}/scripts/costcompass mtd <service> details --json  # that service's totals + per-model breakout
 ```
 
 **Projects.** An account can group its cards into projects (e.g. "Total",
@@ -159,8 +159,8 @@ projects together. With only one project nothing changes. With two or more:
   no card in that project.
 
 ```bash
-${CLAUDE_PLUGIN_ROOT}/bin/costcompass mtd --project atlas --json
-${CLAUDE_PLUGIN_ROOT}/bin/costcompass mtd breakdown --project atlas --json
+${CLAUDE_PLUGIN_ROOT}/scripts/costcompass mtd --project atlas --json
+${CLAUDE_PLUGIN_ROOT}/scripts/costcompass mtd breakdown --project atlas --json
 ```
 
 Chain the matching command after `auth status --json || true`, using the hot
@@ -246,8 +246,8 @@ password resolves from the credential store, env, or config file, so **you can
 run it directly** — no prompt, nothing to type:
 
 ```bash
-${CLAUDE_PLUGIN_ROOT}/bin/costcompass mtd refresh --vault --json          # every service
-${CLAUDE_PLUGIN_ROOT}/bin/costcompass mtd <service> refresh --vault --json # one service
+${CLAUDE_PLUGIN_ROOT}/scripts/costcompass mtd refresh --vault --json          # every service
+${CLAUDE_PLUGIN_ROOT}/scripts/costcompass mtd <service> refresh --vault --json # one service
 ```
 
 `--vault` states the intent; the password is never taken from argv. If

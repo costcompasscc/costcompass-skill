@@ -11,7 +11,7 @@ Answer the user's spend question by running the **bundled `costcompass` CLI** an
 presenting a concise summary — not raw JSON. Always invoke it by full path:
 
 ```
-${CLAUDE_PLUGIN_ROOT}/bin/costcompass
+${CLAUDE_PLUGIN_ROOT}/scripts/costcompass
 ```
 
 Never call a bare `costcompass` — that picks up whatever is on PATH, which may
@@ -23,7 +23,7 @@ For a bare "what's my spend", run **one** Bash call that checks readiness and
 reads the total together — one round-trip, not two:
 
 ```bash
-CC="${CLAUDE_PLUGIN_ROOT}/bin/costcompass"
+CC="${CLAUDE_PLUGIN_ROOT}/scripts/costcompass"
 "$CC" auth status --json || true
 echo '--- mtd ---'
 "$CC" mtd --json || printf 'CostCompass spend command failed (exit %s).\n' "$?" >&2
