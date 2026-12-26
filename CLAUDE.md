@@ -4,7 +4,7 @@ This repo is **both** things at once, and that is the point:
 
 - the standalone `costcompass` Python CLI (`src/costcompass/`), and
 - the `costcompass` Claude Code plugin that ships it (`.claude-plugin/`,
-  `skills/`, `commands/`, `bin/`).
+  `skills/`, `commands/`, `scripts/costcompass`).
 
 They share one root because a plugin is installed by copying its root into a
 versioned cache — so the plugin cannot reach a CLI living anywhere else and
@@ -28,8 +28,9 @@ that layout.
 .claude-plugin/  plugin.json + marketplace.json (this repo is its own marketplace)
 skills/spend/    the /costcompass:spend skill
 commands/        thin shims: mtd, refresh, auth-status — they delegate to the skill
-bin/costcompass  bootstraps an isolated venv, then runs the CLI (see below)
-scripts/         gen-build-files.sh — regenerates requirements.txt + VERSION
+scripts/         costcompass — bootstraps an isolated venv, then runs the CLI (see below);
+                 gen-build-files.sh — regenerates requirements.txt + VERSION
+tools/           package.json + lockfile for prettier only (see Formatting)
 src/costcompass/
   main.py        Typer app (mtd + auth); arg parsing in pure plan_action()
   config.py      secret + URL resolution (see "Where secrets live"), 0600 file
@@ -52,7 +53,7 @@ tests/           pytest; HTTP mocked via injected httpx.MockTransport (no live s
 
 **`requirements.txt`, `VERSION` and `src/costcompass/githash.py` are generated —
 never hand-edit them.** The first two derive from `pyproject.toml` + `uv.lock`;
-`bin/costcompass` needs a flat hash-pinned list because there is no uv and no
+`scripts/costcompass` needs a flat hash-pinned list because there is no uv and no
 lock resolution at install time.
 
 ```bash
@@ -222,7 +223,7 @@ before a commit, `make fmt` rewrites in place.
 
 Two formatters, split by language: ruff owns Python, prettier owns Markdown and
 JSON. Both are pinned — ruff exactly in `pyproject.toml`'s dev group (tracking
-the monorepo's `backend/requirements-dev.txt`), prettier in `package-lock.json`
+the monorepo's `backend/requirements-dev.txt`), prettier in `tools/package-lock.json`
 — because both tools change their output between releases, and an unpinned one
 makes the gate answer differently per machine.
 
@@ -230,9 +231,17 @@ This tree formats itself. The monorepo's `.prettierignore` excludes
 `client/plugin/` (this repo, symlinked) precisely so that it does not, which is
 why these targets exist here rather than there.
 
-## The `bin/costcompass` wrapper
+Prettier's `package.json` and lockfile stay in `tools/`, not at the root. The root is
+the plugin folder, and Claude Code installs a root lockfile's packages on every user's
+machine; the plugin directory also holds such a plugin for manual review.
 
-`bin/costcompass` runs the CLI from an isolated virtualenv under
+## The `scripts/costcompass` wrapper
+
+It lives in `scripts/` because claude.ai and Cowork refuse a plugin that has a top-level
+`bin/` directory. Do not move it back. It takes the directory above its own as the
+plugin root, so it has to stay exactly one level below the root.
+
+`scripts/costcompass` runs the CLI from an isolated virtualenv under
 `~/.local/share/costcompass-plugin/`, **content-addressed**: the venv is named
 for a digest of the code installed into it (`src/**.py` + `requirements.txt` +
 `pyproject.toml`). Do not "simplify" this to key on `VERSION` — that is a
@@ -256,5 +265,5 @@ re-check them by hand if you touch it (they have no automated test):
 - A `mkdir` lock serializes concurrent first-runs; the skill may issue several
   CLI calls in one turn, and two cold bootstraps would otherwise clobber each
   other's venv.
-- `bin/costcompass` is created last (deps install first), so an interrupted
+- The venv's own `bin/costcompass` is created last (deps install first), so an interrupted
   build is retried rather than mistaken for a complete one.
