@@ -83,9 +83,30 @@ the chat, and never put it in `.zshrc` or `.env`.
 
 ## Privacy
 
-Your provider API keys stay in your browser-side encrypted vault. The
-CostCompass server never sees them in plaintext, and neither does this plugin
-outside the moment it uses them to fetch your usage.
+CostCompass stores your provider credentials only in encrypted form, in a vault
+that your vault password unlocks. That password is never sent to CostCompass, so
+CostCompass can't decrypt the stored vault.
+
+**Asking about spend** sends your CostCompass API key to CostCompass, which
+returns your figures. No provider credential is sent.
+
+**Refreshing** does send provider credentials:
+
+1. The plugin downloads your encrypted vault and decrypts it on your machine.
+2. It sends each credential it needs over HTTPS to CostCompass's broker, which
+   uses it to call that provider. The broker does see the credential in
+   plaintext, for that one request, and it doesn't store or log it.
+3. For a provider you connected by signing in, it sends the refresh token to
+   CostCompass's OAuth broker, which exchanges it for a short-lived access token.
+   If the provider replaces the refresh token, the plugin encrypts the new one
+   into your vault.
+4. The usage data that comes back is saved to your CostCompass account.
+
+All of this goes to `app.costcompass.cc`, or to the server you set yourself. The
+first run also downloads the CLI's Python dependencies from PyPI, and uv may
+download Python itself.
+
+More on how credentials are handled: <https://costcompass.cc/security/>
 
 ---
 
@@ -334,4 +355,4 @@ scripts/release.sh 1.1.0
 The refresh path here is one of three lockstep relay implementations (the
 browser is the reference; the macOS menu-bar app is the third). The other two
 live in the CostCompass monorepo, assumed checked out as `../costcompass`. See
-[`CLAUDE.md`](CLAUDE.md) for the full rules.
+[`.claude/CLAUDE.md`](.claude/CLAUDE.md) for the full rules.
